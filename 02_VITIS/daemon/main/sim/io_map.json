@@ -1,0 +1,223 @@
+{
+  "default_backend": "sim",
+  "_note": "Simulation map only. Logical relay output bit assignment is explicit in each output channel logical_bit field: 0-29. Five feeder motors are output-only manual controls; there are no feeder sensor inputs or schedules. Physical package pins and board wiring must be verified from the exact SOM/carrier schematic before real hardware use.",
+  "channels": [
+    {
+      "name": "fan1",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 0
+    },
+    {
+      "name": "fan2",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 1
+    },
+    {
+      "name": "fan3",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 2
+    },
+    {
+      "name": "fan4",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 3
+    },
+    {
+      "name": "fan5",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 4
+    },
+    {
+      "name": "fan6",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 5
+    },
+    {
+      "name": "fan7",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 6
+    },
+    {
+      "name": "fan8",
+      "dir": "out",
+      "safe": true,
+      "logical_bit": 7
+    },
+    {
+      "name": "fan9",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 8
+    },
+    {
+      "name": "fan10",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 9
+    },
+    {
+      "name": "fan11",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 10
+    },
+    {
+      "name": "fan12",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 11
+    },
+    {
+      "name": "fan13",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 12
+    },
+    {
+      "name": "fan14",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 13
+    },
+    {
+      "name": "fan15",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 14
+    },
+    {
+      "name": "fan16",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 15
+    },
+    {
+      "name": "alarm_relay",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 16
+    },
+    {
+      "name": "buzzer",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 17
+    },
+    {
+      "name": "pad_pump",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 18
+    },
+    {
+      "name": "heater",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 19
+    },
+    {
+      "name": "light",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 20
+    },
+    {
+      "name": "main_feeder",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 21
+    },
+    {
+      "name": "feed_line1",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 22
+    },
+    {
+      "name": "gen_start",
+      "dir": "out",
+      "hold": true,
+      "logical_bit": 23
+    },
+    {
+      "name": "gen_stop",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 24
+    },
+    {
+      "name": "eb_contactor",
+      "dir": "out",
+      "hold": true,
+      "init": 1,
+      "logical_bit": 25
+    },
+    {
+      "name": "gen_contactor",
+      "dir": "out",
+      "hold": true,
+      "logical_bit": 26
+    },
+    {
+      "name": "feed_line2",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 27
+    },
+    {
+      "name": "feed_line3",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 28
+    },
+    {
+      "name": "feed_line4",
+      "dir": "out",
+      "safe": false,
+      "logical_bit": 29
+    },
+    {
+      "name": "pl_heartbeat",
+      "dir": "out",
+      "safe": false,
+      "signal_group": "heartbeat_gpio"
+    },
+    {
+      "name": "eb_sense",
+      "dir": "in",
+      "init": 1,
+      "signal_group": "separate_input"
+    },
+    {
+      "name": "gen_sense",
+      "dir": "in",
+      "init": 0,
+      "signal_group": "separate_input"
+    },
+    {
+      "name": "sump_float",
+      "dir": "in",
+      "init": 1,
+      "signal_group": "separate_input"
+    },
+    {
+      "name": "estop_ok",
+      "dir": "in",
+      "init": 1,
+      "signal_group": "separate_input"
+    },
+    {
+      "name": "heater_hw_ok",
+      "dir": "in",
+      "init": 1,
+      "signal_group": "separate_input"
+    }
+  ]
+}

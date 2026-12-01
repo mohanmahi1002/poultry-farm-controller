@@ -1,0 +1,17 @@
+{
+  "_comment": "poultryd real-mode config. Every TODO_USER must be replaced; install.sh and the init script refuse to start while one is left. 'token' may be set to \"\" if trust_loopback is true. Never use ttyPS0 (console).",
+  "mode": "real",
+  "bind": "127.0.0.1",
+  "port": 8080,
+  "token": "TODO_USER",
+  "trust_loopback": false,
+  "data_dir": "/var/lib/poultryd",
+  "log": { "backend": "file", "path": "/var/lib/poultryd/log", "retention_days": 30 },
+  "sim_script": "/etc/poultryd/sim_script.json",
+  "watchdog_device": "/dev/watchdog",
+  "modbus": { "device": "TODO_USER", "baud": "TODO_USER", "parity": "TODO_USER", "slave_ids": "TODO_USER" },
+  "channels": {
+    "inputs":  [ { "name": "TODO_USER", "type": "TODO_USER", "address": "TODO_USER" } ],
+    "outputs": [ { "name": "TODO_USER", "type": "TODO_USER", "address": "TODO_USER", "safe_state": "TODO_USER" } ]
+  }
+}

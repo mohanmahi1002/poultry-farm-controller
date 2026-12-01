@@ -1,0 +1,7 @@
+# Set in `petalinux-config` (top-level), values for the preserved setup:
+CONFIG_SUBSYSTEM_BOOTARGS_AUTO=n   # use bootargs from system-user.dtsi chosen{}
+CONFIG_SUBSYSTEM_ROOTFS_EXT4=y
+CONFIG_SUBSYSTEM_SDROOT_DEV="/dev/mmcblk1p2"
+CONFIG_SUBSYSTEM_ETHERNET_MANUAL_SELECT=y   # then: eth0, DHCP (CONFIG_SUBSYSTEM_ETHERNET_*_USE_DHCP=y)
+# UART: Subsystem AUTO Hardware Settings -> Serial -> console = the PS UART that is ttyPS0
+# TODO_FROM_XSA: confirm PS UART instance (ps7_uart_0 vs ps7_uart_1) matches today's board.

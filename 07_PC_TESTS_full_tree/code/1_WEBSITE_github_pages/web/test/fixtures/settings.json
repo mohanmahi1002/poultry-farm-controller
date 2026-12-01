@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "role": "admin",
+  "version": 3,
+  "applied_version": 3,
+  "pending": false,
+  "settings": {
+    "version": 3,
+    "flock_start_date": "2026-11-08",
+    "clock_policy": "network_or_rtc",
+    "cycle": {"x_on_min": 5, "y_off_min": 10, "stagger_s": 20, "hot_override_above_c": 34},
+    "temp": {"target_c": 27, "age_curve": [{"day": 0, "target_c": 33}, {"day": 14, "target_c": 27}], "step_c": 0.5, "hysteresis_c": 0.3, "min_on_s": 60, "min_off_s": 60, "start_delay_s": 15},
+    "humidity": {"rh_low_limit": 45, "pad_rh_block": 80},
+    "pad": {"temp_limit_c": 30, "delay_min": 5, "min_temp_c": 25, "pulse_on_min": 5, "pulse_off_min": 10, "min_on_s": 60, "min_off_s": 120, "sump_float_enabled": false},
+    "heater": {"on_offset_c": -2, "off_offset_c": 0, "max_fans_on": 8},
+    "lights": {"program": [{"from_day": 0, "on_h": 6, "off_h": 20}], "manual_expiry_min": 60},
+    "feed": {"schedule": [{"time": "07:00", "secs": 60}]},
+    "power": {"engine_stop_mode": "amf"},
+    "limits": {"critical_temp_c": 38, "safe_min_c": 5, "safe_max_c": 45, "sensor_lost_s": 30},
+    "manual": {"default_expiry_min": 240, "hold_allowed": true},
+    "fans": [{"id": 1, "installed": true, "role": "TEMP", "mode": "AUTO", "offset_c": 0}]
+  }
+}

@@ -1,0 +1,13 @@
+CONFIG_gpio-agent
+CONFIG_sqlite3
+CONFIG_libmodbus
+CONFIG_ntp
+CONFIG_ntpdate
+CONFIG_util-linux-hwclock
+CONFIG_tzdata
+CONFIG_mtd-utils
+CONFIG_i2c-tools
+CONFIG_libgpiod
+CONFIG_libgpiod-tools
+CONFIG_e2fsprogs
+CONFIG_dosfstools

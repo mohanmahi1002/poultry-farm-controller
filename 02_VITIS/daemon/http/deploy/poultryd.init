@@ -1,0 +1,145 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          poultryd
+# Required-Start:    $local_fs
+# Should-Start:      $network
+# X-Start-Before:    @CLOUD_AGENT@
+# Required-Stop:     $local_fs
+# Default-Start:     5
+# Default-Stop:      0 1 6
+# Short-Description: poultry house controller daemon
+# Description:       Control engine + local HTTP API (127.0.0.1). Starts before
+#                    the cloud agent, stops after it.
+### END INIT INFO
+#
+# /etc/init.d/poultryd - SysV, busybox sh compatible (no bashisms).
+# Overridable in /etc/default/poultryd.
+
+NAME=poultryd
+DAEMON=/usr/local/bin/poultryd
+CONF_DIR=/etc/poultryd
+CONF=$CONF_DIR/daemon.json
+DATA_DIR=/var/lib/poultryd
+PIDFILE=/var/run/poultryd.pid
+OUTLOG=/var/log/poultryd.out
+DAEMON_ARGS="--config $CONF"     # ASSUMPTION: 6.1 CLI takes --config, runs in foreground
+START_TIMEOUT=10                 # seconds to wait for /api/health
+STOP_TIMEOUT=15                  # seconds between SIGTERM and SIGKILL
+
+[ -r /etc/default/poultryd ] && . /etc/default/poultryd
+
+[ -x "$DAEMON" ] || { echo "$NAME: $DAEMON not installed" >&2; exit 5; }
+
+say() { echo "$NAME: $*"; }
+
+get_pid() {
+    [ -f "$PIDFILE" ] || return 1
+    p=$(cat "$PIDFILE" 2>/dev/null)
+    case "$p" in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$p" 2>/dev/null || return 1
+    echo "$p"
+}
+
+http_port() {
+    p=$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
+    echo "${p:-8080}"
+}
+
+health_ok() {   # success = HTTP 2xx from /api/health on loopback
+    url="http://127.0.0.1:$(http_port)/api/health"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS -m 2 -o /dev/null "$url" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -T 2 -O /dev/null "$url" 2>/dev/null
+    else
+        return 2
+    fi
+}
+
+prepare_dirs() {
+    mkdir -p "$CONF_DIR" "$DATA_DIR"
+    chmod 0750 "$CONF_DIR" "$DATA_DIR"
+    [ -f "$CONF" ] && chmod 0600 "$CONF"     # holds the token; never overwritten
+}
+
+do_start() {
+    if get_pid >/dev/null; then say "already running (pid $(get_pid))"; return 0; fi
+    rm -f "$PIDFILE"
+    if [ ! -f "$CONF" ]; then say "missing $CONF (run install.sh)" >&2; return 6; fi
+    if grep TODO_USER "$CONF" | grep -qv '"_comment"'; then
+        say "$CONF still contains TODO_USER values; refusing to start" >&2
+        return 6
+    fi
+    if ps_out=$(ps -o args= 2>/dev/null || ps w 2>/dev/null || ps 2>/dev/null || true); printf '%s\n' "$ps_out" | grep -Eq '(^|[[:space:]]|/)(gpio-agent(\.sh)?|gpio-net\.sh)([[:space:]]|$)'; then
+        say "legacy gpio-agent is running; stop it before starting poultryd (single-writer lock)" >&2
+        return 6
+    fi
+    if [ ! -d /sys/module/uio_pdrv_genirq ] && command -v modprobe >/dev/null 2>&1; then
+        modprobe uio_pdrv_genirq of_id=generic-uio >/dev/null 2>&1 || true
+    fi
+    if grep -Eq '"watchdog"[[:space:]]*:[[:space:]]*"/dev/watchdog' "$CONF" && pidof watchdog >/dev/null 2>&1; then
+        say "warning: system watchdog daemon is holding /dev/watchdog; stop /etc/init.d/watchdog before hardware watchdog use" >&2
+    fi
+    prepare_dirs
+    printf 'Starting %s: ' "$NAME"
+    if command -v start-stop-daemon >/dev/null 2>&1 && ! start-stop-daemon --help 2>&1 | grep -q BusyBox; then
+        # shellcheck disable=SC2086
+        start-stop-daemon -S -q -b -m -p "$PIDFILE" -x "$DAEMON" -- --foreground $DAEMON_ARGS
+    else
+        # BusyBox start-stop-daemon -b discards stdout/stderr; log directly and track PID cleanly
+        # shellcheck disable=SC2086
+        "$DAEMON" --foreground $DAEMON_ARGS >>"$OUTLOG" 2>&1 &
+        echo $! > "$PIDFILE"
+    fi
+    i=0
+    while [ "$i" -lt "$START_TIMEOUT" ]; do
+        if ! get_pid >/dev/null; then echo "FAILED (exited)"; rm -f "$PIDFILE"; return 1; fi
+        health_ok; r=$?
+        if [ $r -eq 0 ]; then echo "done (pid $(get_pid))"; return 0; fi
+        if [ $r -eq 2 ]; then echo "started (no curl/wget: health not checked)"; return 0; fi
+        sleep 1; i=$((i+1))
+    done
+    echo "FAILED (no /api/health answer in ${START_TIMEOUT}s)"
+    return 1
+}
+
+# Stop leaves the hardware safe: SIGTERM makes the daemon drive outputs safe
+# and disarm. SIGKILL is only the last resort and deliberately leaves the
+# hardware watchdog armed: the board then resets and outputs fall to their
+# hardware default state. That is the intended fail-safe, not a bug.
+do_stop() {
+    pid=$(get_pid) || { rm -f "$PIDFILE"; say "not running"; return 0; }
+    printf 'Stopping %s: ' "$NAME"
+    kill -TERM "$pid" 2>/dev/null
+    i=0
+    while [ "$i" -lt "$STOP_TIMEOUT" ] && kill -0 "$pid" 2>/dev/null; do
+        sleep 1; i=$((i+1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -KILL "$pid" 2>/dev/null
+        echo "killed after ${STOP_TIMEOUT}s (watchdog left armed: board will reset)"
+    else
+        echo "done"
+    fi
+    rm -f "$PIDFILE"
+    return 0
+}
+
+do_status() {
+    if pid=$(get_pid); then
+        if health_ok; then say "running (pid $pid), health OK"; else say "running (pid $pid), health NOT answering"; fi
+        return 0
+    fi
+    [ -f "$PIDFILE" ] && { say "dead, stale pid file"; return 1; }
+    say "stopped"; return 3
+}
+
+case "$1" in
+    start)   do_start ;;
+    stop)    do_stop ;;
+    restart) do_stop; do_start ;;
+    status)  do_status ;;
+    reload)
+        if pid=$(get_pid); then kill -HUP "$pid" && say "SIGHUP sent (pid $pid)"; else say "not running"; exit 7; fi ;;
+    *) echo "Usage: $0 {start|stop|restart|status|reload}" >&2; exit 2 ;;
+esac

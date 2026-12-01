@@ -1,0 +1,36 @@
+#!/bin/sh
+# New service name is distinct from the existing legacy S99gpio-agent.
+BIN=/usr/sbin/poultry-agent
+CONF=/etc/poultry/agent.conf
+PID=/var/run/poultry-agent.pid
+is_gpio_only() {
+ [ -r "$CONF" ] || return 1
+ value=$(sed -n 's/^[[:space:]]*gpio_only[[:space:]]*=[[:space:]]*\([01]\)[[:space:]]*\(#.*\)\{0,1\}$/\1/p' "$CONF" | tail -n 1)
+ [ "$value" = 1 ]
+}
+case "$1" in
+ start)
+  [ -x "$BIN" ] || { echo "poultry-agent binary missing" >&2; exit 5; }
+  [ -f "$CONF" ] || { echo "agent config missing" >&2; exit 6; }
+  [ "$(stat -c %a "$CONF" 2>/dev/null)" = 600 ] || { echo "agent config must be mode 600" >&2; exit 6; }
+  [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && exit 0
+  if is_gpio_only; then
+   echo "gpio_only=1: skipping poultryd health wait; agent will run only GPIO sync"
+  else
+   daemon_port=$(sed -n 's/^[[:space:]]*daemon_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CONF" | tail -n 1)
+   daemon_port=${daemon_port:-8080}
+   tries=0
+   while [ "$tries" -lt 10 ]; do
+    if command -v curl >/dev/null 2>&1 && curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$daemon_port/api/health" 2>/dev/null; then break; fi
+    if command -v wget >/dev/null 2>&1 && wget -q -T 2 -O /dev/null "http://127.0.0.1:$daemon_port/api/health" 2>/dev/null; then break; fi
+    if [ "$tries" -eq 9 ]; then echo "poultryd health not ready; agent not started" >&2; exit 1; fi
+    tries=$((tries + 1)); sleep 1
+   done
+  fi
+  mkdir -p /var/lib/poultry /var/run/poultry
+  "$BIN" -c "$CONF" >>/var/log/poultry-agent.log 2>&1 & echo $! >"$PID" ;;
+ stop) [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID" ;;
+ restart) "$0" stop; sleep 1; "$0" start ;;
+ status) [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && echo running || { echo stopped; exit 3; } ;;
+ *) echo "usage: $0 {start|stop|restart|status}" >&2; exit 2 ;;
+esac

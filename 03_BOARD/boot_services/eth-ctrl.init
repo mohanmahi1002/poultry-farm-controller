@@ -1,0 +1,16 @@
+#!/bin/sh
+# LAN gateway; the binary binds 127.0.0.1 unless bind is explicitly changed.
+BIN=/usr/sbin/eth_ctrl
+CONF=/etc/poultryd/eth_ctrl.conf
+PID=/var/run/eth_ctrl.pid
+case "$1" in
+ start)
+  [ -x "$BIN" ] || exit 5
+  [ -f "$CONF" ] && [ "$(stat -c %a "$CONF" 2>/dev/null)" = 600 ] || { echo "ETH_CTRL config must be mode 600" >&2; exit 6; }
+  [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && exit 0
+  "$BIN" -c "$CONF" >>/var/log/eth_ctrl.log 2>&1 & echo $! >"$PID" ;;
+ stop) [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID" ;;
+ restart) "$0" stop; sleep 1; "$0" start ;;
+ status) [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && echo running || { echo stopped; exit 3; } ;;
+ *) echo "usage: $0 {start|stop|restart|status}" >&2; exit 2 ;;
+esac

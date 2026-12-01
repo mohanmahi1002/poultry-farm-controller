@@ -1,0 +1,24 @@
+POULTRY FARM UPDATED PROJECT PACKAGE
+
+Active Vivado entry point:
+01_VIVADO/polutry_farm_kit/build_polutry_farm.tcl
+
+Updated B-edge XDC:
+01_VIVADO/polutry_farm_kit/constraints/pins_B_edge.xdc
+Standalone copy:
+01_VIVADO/poultry_farm_revised_B_edge.xdc
+
+Feeder GPIO mapping:
+relay_out[21] Main feeder
+relay_out[22] Feeder line 1
+relay_out[27] Feeder line 2 (physical pin not verified)
+relay_out[28] Feeder line 3 (physical pin not verified)
+relay_out[29] Feeder line 4 (physical pin not verified)
+
+The existing fans/lights/alarm and other project files are preserved. The five
+feeder channels remain manual ON/OFF. No feeder automation/scheduling was added.
+
+IMPORTANT: B-edge pin assignments are photo-inferred. LVCMOS33 is only a
+placeholder pending measurement of Bank 35 VCCO. Do not implement/program or
+connect relay/motor loads until exact carrier schematic, voltage, relay polarity,
+and pins [27:29] are verified. Open Vivado and inspect all DRCs.

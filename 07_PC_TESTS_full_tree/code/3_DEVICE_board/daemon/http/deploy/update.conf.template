@@ -1,0 +1,7 @@
+# /etc/poultryd/update.conf - read by update.sh (sh syntax). ASSUMPTION: GitHub
+# release flow; the contract's real flow was not provided.
+UPDATE_REPO=TODO_USER            # e.g. owner/poultry-controller
+# Asset names expected on the release: poultryd-<tag>.tar.gz and poultryd-<tag>.tar.gz.sha256
+# The tag is the VERSION string baked into the tarball (git describe output).
+#GITHUB_TOKEN=                   # only for a private repo
+#UPDATE_BASE_URL=                # override instead of github.com/<repo>/releases/download

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "description": "EXAMPLES ONLY. No board connector pin numbers are assigned. Keep allow_write=false until a verified carrier-header table and ownership review exist.",
+  "pins": [
+    {
+      "id": "TODO_SYSFS_OUTPUT",
+      "label": "Example sysfs output - not wired",
+      "backend": "sysfs",
+      "number": "TODO_USER",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "TODO_USER"
+    },
+    {
+      "id": "TODO_GPIOD_OUTPUT",
+      "label": "Example GPIO character-device output - not wired",
+      "backend": "gpiod",
+      "chip": "TODO_USER",
+      "number": "TODO_USER",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "TODO_USER"
+    },
+    {
+      "id": "TODO_AXI_OUTPUT",
+      "label": "Example PL AXI GPIO output - not wired",
+      "backend": "axi_gpio",
+      "address": "TODO_USER",
+      "device": "TODO_USER",
+      "mode": "TODO_USER",
+      "channel": 1,
+      "bit": "TODO_USER",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "TODO_USER"
+    },
+    {
+      "id": "TODO_GPIOD_INPUT",
+      "label": "Example GPIO input - not wired",
+      "backend": "gpiod",
+      "chip": "TODO_USER",
+      "number": "TODO_USER",
+      "dir": "in",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "TODO_USER"
+    },
+    {
+      "id": "BOARD_USR_LED",
+      "label": "Board user LED (Linux LED driver state only)",
+      "backend": "led",
+      "led": "usr_led",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "kernel"
+    },
+    {
+      "id": "BOARD_USR_GPIO_LED",
+      "label": "usr_gpio - READ ONLY until function is confirmed",
+      "backend": "led",
+      "led": "usr_gpio",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "kernel",
+      "led_function_confirmed": false
+    },
+    {
+      "id": "BOARD_MMC0_LED",
+      "label": "MMC activity LED - permanently read only",
+      "backend": "led",
+      "led": "mmc0::",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "kernel"
+    },
+    {
+      "id": "BOARD_MMC1_LED",
+      "label": "MMC activity LED - permanently read only",
+      "backend": "led",
+      "led": "mmc1::",
+      "dir": "out",
+      "active_low": false,
+      "boot_state": "LOW",
+      "allow_write": false,
+      "owner": "kernel"
+    }
+  ]
+}

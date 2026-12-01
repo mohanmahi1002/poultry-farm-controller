@@ -1,0 +1,20 @@
+# Copy to /etc/poultry/net-up.conf and edit only values you can verify.
+# Interfaces are tried in this order. The external RJ45 is not yet identified.
+INTERFACES="eth0 eth1 eth2"
+LINK_WAIT_S=5
+DHCP_TRIES=3
+DHCP_TIMEOUT_S=3
+
+# Optional static fallback. Leave all blank until the network administrator
+# supplies the correct values; no IP, gateway or DNS is guessed by this script.
+STATIC_IFACE=""
+STATIC_IP=""
+STATIC_NETMASK=""
+STATIC_GATEWAY=""
+
+# Space-separated DNS IPv4 addresses. Empty means do not write DNS servers.
+# DHCP hook-provided DNS is preserved. Static fallback requires owner input.
+DNS_SERVERS=""
+
+BACKOFF_START_S=5
+BACKOFF_MAX_S=300

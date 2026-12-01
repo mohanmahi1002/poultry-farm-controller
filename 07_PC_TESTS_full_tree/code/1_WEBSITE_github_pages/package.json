@@ -1,0 +1,13 @@
+{
+  "name": "poultry-controller-web-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Owner-run headless website checks for the Poultry Shed Controller",
+  "scripts": {
+    "test:web": "node web/test/web_test.js",
+    "test:static": "node web/test/contract_static_test.js"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}

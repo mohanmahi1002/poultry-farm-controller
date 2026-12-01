@@ -1,0 +1,26 @@
+# Ignore build output directory
+build/
+build_configs/
+CMakeFiles/
+export/
+build.ninja
+compile_commands.json
+
+# Ignore object files and dependent files
+*.o
+*.obj
+*.d
+*.a
+*.elf
+
+# Ignore logs folder and log files
+logs/
+*.log
+
+# Ignore lock and metadata files
+*.lock
+*.bin
+*.pdi
+.peers.ini
+.repo.yaml
+.vitisWorkspace.json

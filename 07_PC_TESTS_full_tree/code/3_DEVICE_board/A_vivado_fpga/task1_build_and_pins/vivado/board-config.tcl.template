@@ -1,0 +1,12 @@
+# Copy to a private board-config.tcl and fill only from the exact MYIR board
+# schematic, preset XML, XSA and verified engineering records.
+# Do not use these flags as guesses. The build refuses until every confirmation
+# is explicitly set to 1 by the owner/engineer after verification.
+set OWNER_CONFIRMED_PRESET_MIO 0
+set OWNER_CONFIRMED_UART0_EMIO 0
+set OWNER_CONFIRMED_I2C0_EMIO 0
+set OWNER_CONFIRMED_WDT 0
+
+# Exactly 8 hex digits. Confirm EB/GEN contactor output polarity from the schematic.
+# No safe value is assumed; Vivado build stops while this remains TODO_USER.
+set OWNER_CONFIRMED_HOLD_RESET_VALUE TODO_USER

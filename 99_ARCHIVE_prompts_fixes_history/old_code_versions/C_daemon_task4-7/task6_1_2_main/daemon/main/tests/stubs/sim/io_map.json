@@ -1,0 +1,4 @@
+{"channels":{
+ "fan1":{"dir":"out","safe":1},"fan2":{"dir":"out","safe":1},"fan3":{"dir":"out","safe":1},"fan4":{"dir":"out","safe":1},
+ "pad_pump":{"dir":"out","safe":0},"heater":{"dir":"out","safe":0},"light":{"dir":"out","safe":0},
+ "sump_float":{"dir":"in","init":1},"heater_hw_ok":{"dir":"in","init":1}}}

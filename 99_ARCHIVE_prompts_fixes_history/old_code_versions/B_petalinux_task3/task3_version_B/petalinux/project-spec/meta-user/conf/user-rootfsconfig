@@ -1,0 +1,10 @@
+CONFIG_sqlite3
+CONFIG_libmodbus
+CONFIG_ntp
+CONFIG_ntpdate
+CONFIG_dropbear
+CONFIG_i2c-tools
+CONFIG_libgpiod
+CONFIG_libgpiod-tools
+CONFIG_util-linux-hwclock
+CONFIG_devmem2

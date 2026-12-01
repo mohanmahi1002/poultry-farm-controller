@@ -1,0 +1,39 @@
+{
+  "_comment": "poultryd real-mode config matching hal_glue.c schema. Every TODO_USER must be replaced; install.sh and poultryd.init refuse to start while any remain. Under http: each token_* binds to one client (cloud=ONLINE_WEB, hmi=UART_HMI, eth=ETH_CTRL); all used tokens must differ (\"\" = disabled). Never assign console ttyPS0.",
+  "data_dir": "/var/lib/poultryd",
+  "log_dir": "/var/lib/poultryd",
+  "http": {
+    "bind": "127.0.0.1",
+    "port": 8080,
+    "token_cloud": "TODO_USER",
+    "token_hmi": "TODO_USER",
+    "token_eth": "TODO_USER",
+    "trust_loopback": false
+  },
+  "board": { "device_id": "", "firmware": "" },
+  "io": {
+    "map": "/etc/poultryd/io_map.json",
+    "backend": "TODO_USER"
+  },
+  "modbus": {
+    "config": "TODO_USER"
+  },
+  "watchdog": {
+    "device": "TODO_USER",
+    "timeout_s": "TODO_USER"
+  },
+  "clock": {
+    "i2c_dev": "",
+    "addr": 104
+  },
+  "sensors": {
+    "control": "avg",
+    "max_age_s": 30
+  },
+  "tz_offset_min": 330,
+  "log": {
+    "csv_max_bytes": 1048576,
+    "csv_keep": 5,
+    "prefer_sqlite": false
+  }
+}

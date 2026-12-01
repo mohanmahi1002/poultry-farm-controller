@@ -1,0 +1,8 @@
+# Copy to /etc/poultryd/eth_ctrl.conf and chmod 0600.
+# Use a real LAN interface address after checking `ip -4 addr show`.
+bind=127.0.0.1
+port=8081
+daemon_port=8080
+ro_key=TODO_USER_GENERATE_AT_LEAST_32_RANDOM_CHARACTERS
+rw_key=TODO_USER_GENERATE_DIFFERENT_32_RANDOM_CHARACTERS
+daemon_token_eth=TODO_USER_SAME_AS_HTTP_TOKEN_ETH

@@ -1,0 +1,5 @@
+NOT RUN: jsdom browser test.
+- node require.resolve('jsdom') confirmed jsdom is not installed.
+- npm install --no-save --ignore-scripts --no-audit --no-fund jsdom@24.1.3 was attempted with a 25-second cap and timed out in this restricted environment.
+- Earlier install attempt reported registry DNS resolution failure (EAI_AGAIN registry.npmjs.org).
+- Static website contract checks passed 13/13; this is not a browser DOM test.

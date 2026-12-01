@@ -1,0 +1,17 @@
+# Apply via `petalinux-config -c rootfs` (menu: user packages), or append to
+# project-spec/configs/rootfs_config. Names must exist in user-rootfsconfig.
+CONFIG_sqlite3=y
+CONFIG_ntp=y
+CONFIG_ntpdate=y
+CONFIG_dropbear=y
+CONFIG_i2c-tools=y
+CONFIG_libgpiod=y
+CONFIG_libgpiod-tools=y
+CONFIG_util-linux-hwclock=y
+CONFIG_devmem2=y
+# Optional. Only if the recipe resolves in your layer set (meta-oe); otherwise delete:
+# CONFIG_libmodbus=y
+# Do NOT enable both: choose dropbear OR openssh.
+# CONFIG_openssh=y
+# Keep PetaLinux's stock watchdog daemon off unless gpio-agent is meant to share the WDT:
+# CONFIG_watchdog-init=n

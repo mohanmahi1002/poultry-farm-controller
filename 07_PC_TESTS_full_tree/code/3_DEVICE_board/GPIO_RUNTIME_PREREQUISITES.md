@@ -1,0 +1,13 @@
+# GPIO cloud-agent runtime prerequisites
+
+For the supplied MYIR board facts, BusyBox 1.36.1 provides `wget` but no HTTPS support; `ssl_client`, `curl`, `ntpd`, and `ntpdate` are absent. The agent's production Google transport requires verified HTTPS using curl and a CA bundle. It uses `http_client` and `ca_bundle` from `agent.conf`; for Google it uses curl `-q -L --cacert ... --max-time ... --data-binary` and restricts redirects to HTTPS. Certificate verification remains enabled. BusyBox wget is permitted only for the opt-in private-LAN mock URL with `allow_insecure_lan=1`.
+
+Preferred deployment is a standalone static ARM curl built with the matching PetaLinux 2024.2 SDK; see `03_BOARD/tools/STATIC_CURL_BUILD.md`. No rootfs rebuild is necessary. The cross-build was **NOT RUN** in the host environment because no ARM SDK/toolchain was installed. Alternative rootfs work: enable BusyBox `ssl_client`/HTTPS wget, or include curl and CA certificates through `petalinux-config -c rootfs`; verify the actual image instead of assuming recipe symbols.
+
+There is no RTC. The board must be bootstrapped once with a trusted UTC clock set through PuTTY before the first verified HTTPS fetch if its clock makes Google certificate validation fail. `server_time` is accepted only after verified HTTPS. The agent corrects with `date -s` only for a server epoch after 2024-01-01, a skew greater than five seconds, and a previous clock within its sane range. It logs `clock/TLS error` when verification fails. It does not use untrusted `rdate` or skip TLS verification.
+
+The new net-up helper tries DHCP on eth0, eth1, eth2, then only an explicitly configured static IP; no DNS addresses are assumed. The external RJ45 mapping to PS GEM eth0 versus PL AXI Ethernet eth1/eth2 is unconfirmed and must be established by one-port-at-a-time link-carrier/DHCP testing.
+
+GPIO inventory is runtime-discovered. Kernel-claimed lines from `/sys/kernel/debug/gpio` are marked `owner=kernel`; gpiod/sysfs writes are refused. LED-class brightness is read-back of LED driver state, not independent voltage measurement. `mmc0::` and `mmc1::` remain read-only; `usr_gpio` remains read-only until its function is confirmed. All draft inventory entries default `allow_write:false`, `boot_state:LOW`, `owner=TODO_USER` (or `kernel` when a consumer is found).
+
+No XDC or device-tree GPIO assignment is provided until the owner supplies the MYB-Y7Z010-C-POWERLINK V11 carrier-header table with connector pin, module PL pin, I/O bank, voltage, and electrical standard. Do not guess these values. EMIO 0–1 remain reserved for the existing usr_led/usr_gpio functions; preserve both AXI Ethernet blocks and uartlite.

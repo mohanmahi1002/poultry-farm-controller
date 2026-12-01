@@ -1,0 +1,26 @@
+/include/ "system-conf.dtsi"
+
+/*
+ * Consolidated device-tree overlay for the MYD-Y7Z020 Poultry Farm Controller.
+ *
+ * Stage B hardware diagnosis:
+ * - The stock MYIR board DTB uses /pl-bus (uartlite @ 0x42c00000 + myip_io_test
+ *   @ 0x43c40000) and contains NO axi_gpio nodes.
+ * - Kernel CONFIG_UIO_PDRV_GENIRQ=m requires BOTH matching pl.dtsi AXI GPIO
+ *   nodes (after verified Poultry Farm XSA generation) AND either bootargs
+ *   uio_pdrv_genirq.of_id=generic-uio or modprobe uio_pdrv_genirq of_id=generic-uio.
+ *
+ * Do not enable the AXI GPIO UIO overrides below until the verified Poultry
+ * Farm Vivado XSA / PL bitstream (with verified Bank 34/35 voltages, pins, and
+ * relay polarity) is built. Keep TODO_FROM_XSA until check-todo.sh is cleared.
+ */
+/ {
+    /* TODO_FROM_XSA: verify chosen bootargs (console=ttyPS0,115200 root=/dev/mmcblk1p2 rw rootwait uio_pdrv_genirq.of_id=generic-uio) and aliases against final XSA. */
+};
+
+/*
+ * Enable after pl.dtsi from the verified Poultry Farm XSA defines these labels:
+ * &axi_gpio_hb  { compatible = "generic-uio"; status = "okay"; };  // 0x41200000 dual: ch1 out heartbeat, ch2 in override_o
+ * &axi_gpio_in  { compatible = "generic-uio"; status = "okay"; };  // 0x41210000 single: 16-bit inputs
+ * &axi_gpio_out { compatible = "generic-uio"; status = "okay"; };  // 0x41220000 single: 32-bit relay outputs (owned only by poultryd)
+ */

@@ -1,0 +1,78 @@
+# Copy to /etc/poultry/agent.conf on the board:
+#   mkdir -p /etc/poultry && chmod 700 /etc/poultry
+#   cp agent.conf.example /etc/poultry/agent.conf && chmod 600 /etc/poultry/agent.conf
+# The real file holds the DEVICE key. It must never be committed (see .gitignore).
+# The agent refuses to start if the file is readable by group/others.
+
+# Apps Script web app URL (Deploy > Manage deployments > Web app > URL ending in /exec)
+cloud_url=https://script.google.com/macros/s/PASTE_DEPLOYMENT_ID_HERE/exec
+# the "device" key printed by setup() -- NOT the viewer/operator/admin keys
+device_key=PASTE_DEVICE_KEY_HERE
+device_id=coop1
+
+# local control daemon (IPv4 literal; loopback only)
+daemon_host=127.0.0.1
+daemon_port=8080
+# REQUIRED when daemon.json has trust_loopback:false: set this to exactly the same value as
+# http.token_cloud in /etc/poultryd/daemon.json. It is sent only in the X-Auth-Token header.
+#daemon_token=
+
+# persistent cursor + request results (keep on flash; written at most every state_save_s, or at once after a command)
+state_file=/var/lib/poultry/agent.state
+# RAM disk is best: the request body (with the key) is a 0600 file here for ~3 s
+tmp_dir=/var/run/poultry
+
+# Google Apps Script requires verified HTTPS. Install static ARM curl and CA bundle.
+http_client=/usr/local/bin/curl
+ca_bundle=/etc/ssl/certs/ca-certificates.crt
+# Optional LAN-only mock server: OFF by default. Both values must be explicitly enabled.
+#lan_test_url=http://192.168.1.10:8080/exec
+#allow_insecure_lan=1
+# Do not point lan_test_url at script.google.com.
+sync_interval_s=60           # regular Google round trip interval
+pending_poll_interval_s=10   # poll faster while a command has no final daemon result
+telemetry_period_s=60        # 1 telemetry sample per minute is uploaded
+batch_max=100                # events per round trip; backlog drains back-to-back
+http_timeout_s=25
+max_backoff_s=600            # retry delay while offline (doubles up to this)
+state_save_s=300
+
+# --- network facts the agent puts into the state it forwards (Fix 6e1). Defaults are the real Linux paths. ---
+# The agent only reports what it can read; anything it cannot read is null (never a guess).
+#net_iface=eth0              # the interface the board uses (letters, digits, _ . - only)
+# net.internet: a TCP connect (nothing is sent) to an IPv4 address and port that you know answers when the internet works.
+# An IPv4 literal only (no DNS). Left empty, net.internet is null. No address is built into the agent on purpose.
+#internet_probe=
+#net_check_s=60              # DHCP process scan + internet probe at most this often (min 10)
+# Only for tests (point the reads at fixture files):
+#net_sys_dir=/sys/class/net
+#net_route_file=/proc/net/route
+#net_interfaces_file=/etc/network/interfaces
+#net_proc_dir=/proc
+
+# Optional Linux GPIO diagnostic text (read only; absent/unreadable is reported as empty).
+#board_gpio_file=/sys/kernel/debug/gpio
+
+# --- Generic GPIO cloud sync (Phase 1; disabled until the active map is verified) ---
+# Copy gpio_pins.json.example to /etc/poultry/gpio_pins.json and keep all example
+# entries allow_write=false. Set these only after checking the exact "io.map" path
+# used by the running poultryd instance. Do not assume /etc/poultryd/io_map.json.
+#gpio_pins_file=/etc/poultry/gpio_pins.json
+#gpio_poultry_map_file=TODO_USER
+#gpio_sysfs_root=/sys/class/gpio
+#gpio_idle_poll_s=8
+#gpio_pending_poll_s=2
+# Verified Apps Script server_time is applied with date -s after TLS succeeds.
+# First boot with an incorrect clock requires a one-time trusted manual UTC set over PuTTY.
+clock_date_cmd=date
+local_status_file=/var/run/poultry/agent.status
+# GPIO-only test mode: set to 1 only when intentionally running without poultryd.
+gpio_only=0
+#gpio_led_root=/sys/class/leds
+#gpio_dev_root=/dev
+#gpio_proc_root=/proc
+#gpio_draft_file=/etc/poultry/gpio_pins.json
+#legacy_conf=/etc/gpio-agent.conf
+#legacy_scripts_dir=/usr/local/bin
+
+legacy_aux_dir=/root/gpio_control

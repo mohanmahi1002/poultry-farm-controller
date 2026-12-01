@@ -1,0 +1,19 @@
+# Lines to ADD to project-spec/configs/rootfs_config (or tick them in: petalinux-config -c rootfs).
+# A name that does not exist in your layers is dropped with a warning: check the petalinux-build log.
+CONFIG_gpio-agent=y
+CONFIG_dropbear=y
+CONFIG_imagefeature-ssh-server-dropbear=y
+CONFIG_sqlite3=y
+# optional - leave out if the recipe is not in your layers:
+CONFIG_libmodbus=y
+CONFIG_ntp=y
+CONFIG_ntpdate=y
+CONFIG_util-linux-hwclock=y
+CONFIG_tzdata=y
+CONFIG_watchdog-init=y
+CONFIG_mtd-utils=y
+CONFIG_i2c-tools=y
+CONFIG_libgpiod=y
+CONFIG_libgpiod-tools=y
+CONFIG_e2fsprogs=y
+CONFIG_dosfstools=y

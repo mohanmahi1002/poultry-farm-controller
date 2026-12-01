@@ -1,0 +1,1 @@
+NOT RUN: install Icarus Verilog (iverilog + vvp) or Verilator, then rerun code/3_DEVICE_board/A_vivado_fpga/task1_build_and_pins/rtl/run_failsafe_tb.sh

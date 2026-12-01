@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "role": "viewer",
+  "ts": 1795320000,
+  "last_report_ts": 1795319980,
+  "online": true,
+  "server_now": 1795320002,
+  "sensor": {"temp": 27.4, "rh": 64.2, "valid": true, "age_s": 1},
+  "target_c": 27,
+  "stage": "Day 14",
+  "fans": [
+    {"id": 1, "installed": true, "role": "TEMP", "mode": "AUTO", "desired": true, "commanded": true, "actual": true, "next_change_s": 0, "manual_until": null},
+    {"id": 2, "installed": true, "role": "CYCLE", "mode": "AUTO", "desired": false, "commanded": false, "actual": false, "next_change_s": 12, "manual_until": null}
+  ],
+  "pad": {"on": false, "reason": "below_setpoint"},
+  "heater": {"on": false},
+  "lights": {"on": true, "mode": "AUTO"},
+  "buzzer": {"on": false, "muted_until": null},
+  "alarm_relay": false,
+  "power": {"source": "EB", "state": "NORMAL", "last_transfer_ts": 1795200000},
+  "feeders": {"enabled": true, "items": [{"id":"main_feeder","name":"Main feeder","on":false},{"id":"feed_line1","name":"Feeder line 1","on":false},{"id":"feed_line2","name":"Feeder line 2","on":false},{"id":"feed_line3","name":"Feeder line 3","on":false},{"id":"feed_line4","name":"Feeder line 4","on":false}]},
+  "alarms": [],
+  "net": {"eth0": "UP", "ip": "192.0.2.10", "gw": "192.0.2.1", "dhcp": true, "internet": true, "cloud_ok": true},
+  "cmd_source": "LOCAL_AUTO",
+  "settings_version": 3,
+  "board": {"device_id": "fixture-board", "firmware": "fixture", "daemon": "fixture", "agent": "fixture", "uptime_s": 86400, "free_mem_kb": 32768, "boot_count": 2}
+}

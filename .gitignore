@@ -1,0 +1,88 @@
+# === Secrets, credentials, and live runtime configuration (NEVER commit) ===
+agent.conf
+eth_ctrl.conf
+net-up.conf
+daemon.json
+daemon.sim.json
+update.conf
+poultryd.conf
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*secrets*.json
+*credentials*.json
+clasp.json
+.clasprc.json
+!*.example
+!*.template
+
+# === Stage-local duplicate backup archive/folder ===
+/New folder/
+/New folder.zip
+*.bak
+*.orig
+
+# === Vivado 2024.1 generated build, cache, run, and journal outputs ===
+# Preserves authoritative .xpr, .srcs/, build.tcl, and verified system_wrapper.xsa exports
+*.cache/
+*.runs/
+*.hw/
+*.ip_user_files/
+*.sim/
+*.gen/
+.Xil/
+.wsdata/
+vivado*.jou
+vivado*.log
+vivado*.str
+vivado*.debug
+*.backup.jou
+*.backup.log
+webtalk*.jou
+webtalk*.log
+
+# === Vitis 2024.1 generated workspace, BSP build, and compiled binaries ===
+/02_VITIS/platform/export/
+/02_VITIS/logs/
+/02_VITIS/poultryd-arm
+/02_VITIS/.lock
+build/
+build_configs/
+CMakeFiles/
+logs/
+build.ninja
+compile_commands.json
+*.o
+*.obj
+*.d
+*.a
+*.elf
+*.bit
+*.bin
+*.pdi
+*.dcp
+*.log
+*.lock
+.peers.ini
+.repo.yaml
+.vitisWorkspace.json
+
+# === Compiled board binaries and test runtime artifacts ===
+/03_BOARD/cloud_agent/poultry-agent
+/03_BOARD/cloud_agent/clock_policy_test
+/03_BOARD/cloud_agent/gpio_sync_safety_test
+/03_BOARD/eth_ctrl/eth_ctrl
+/03_BOARD/hmi_bridge/hmi_bridge
+/03_BOARD/tools/curl
+*.state
+*.req
+*.out
+*.err
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db

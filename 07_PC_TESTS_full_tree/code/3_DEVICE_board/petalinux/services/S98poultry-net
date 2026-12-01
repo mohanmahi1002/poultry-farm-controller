@@ -1,0 +1,18 @@
+#!/bin/sh
+# New network helper service; deliberately S98 (not the legacy S99gpio-agent).
+SCRIPT=/usr/sbin/poultry-net-up
+PID=/var/run/poultry-net-up.pid
+case "$1" in
+ start)
+  [ -x "$SCRIPT" ] || { echo "poultry-net-up script missing: $SCRIPT" >&2; exit 5; }
+  [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && exit 0
+  mkdir -p /var/run/poultry
+  "$SCRIPT" daemon >>/var/log/poultry-net-up.log 2>&1 & echo $! >"$PID" ;;
+ stop)
+  [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null
+  rm -f "$PID" ;;
+ status)
+  [ -x "$SCRIPT" ] && "$SCRIPT" status ;;
+ restart) "$0" stop; sleep 1; "$0" start ;;
+ *) echo "usage: $0 {start|stop|restart|status}" >&2; exit 2 ;;
+esac

@@ -1,0 +1,82 @@
+/*
+ * petalinux/system-user.dtsi
+ * Copy to: <proj>/project-spec/meta-user/recipes-bsp/device-tree/files/system-user.dtsi
+ *
+ * STATUS: UNBUILT, UNTESTED. Written without the Shared Contract or the XSA.
+ * Every token TODO_FROM_XSA must be replaced from the generated
+ * components/plnx_workspace/device-tree/device-tree/pl.dtsi (and the XSA address
+ * editor) before this will compile. tools/check-todo.sh fails the build while any remain.
+ *
+ * Design rule: PetaLinux already generates PL nodes in pl.dtsi. We OVERRIDE them by
+ * label (no duplicate unit-addresses) and only ADD nodes that pl.dtsi can't express.
+ * Confirm every label below against pl.dtsi.
+ *
+ * ASSUMPTION: Zynq-7000 (ps7). For Zynq UltraScale+ change &i2c0 etc. per the board dts.
+ */
+/include/ "system-conf.dtsi"
+
+/ {
+	chosen {
+		/* Preserved: console stays on ttyPS0, rootfs stays on eMMC p2. */
+		bootargs = "earlycon console=ttyPS0,115200 clk_ignore_unused root=/dev/mmcblk1p2 rw rootwait uio_pdrv_genirq.of_id=generic-uio";
+		stdout-path = "serial0:115200n8";
+	};
+
+	aliases {
+		/* DO NOT redefine serial0 / serial1: they belong to the PS UARTs. */
+		/* PL UART gets serial2 so ttyPS0 numbering is never disturbed. */
+		serial2 = &axi_uartlite_0;   /* TODO_FROM_XSA: confirm label in pl.dtsi */
+	};
+};
+
+/* ---- AXI GPIO (override of generated node; address comes from pl.dtsi) ---- */
+&axi_gpio_0 {                         /* TODO_FROM_XSA: confirm label */
+	/* reg = <TODO_FROM_XSA TODO_FROM_XSA>;  <- generated, do not repeat */
+	gpio-line-names = "TODO_FROM_XSA_line0", "TODO_FROM_XSA_line1";
+	/* Optional PL->PS interrupt if wired in Task 1/2: */
+	/* interrupt-parent = <&intc>; interrupts = <0 TODO_FROM_XSA 4>; */
+};
+
+/* ---- PL UART (AXI UART Lite; use xlnx,xps-uart16550-2.00.a if Task 1 used 16550) ---- */
+&axi_uartlite_0 {                     /* TODO_FROM_XSA: confirm label and IP type */
+	/* reg = <TODO_FROM_XSA TODO_FROM_XSA>;  <- generated */
+	current-speed = <9600>;           /* TODO_FROM_XSA: baud set in IP config */
+	status = "okay";
+};
+
+/* ---- DS3231 RTC on I2C ----
+ * Variant A: PS I2C (default). Variant B: AXI IIC in PL (see below).
+ * 0x68 is the DS3231's fixed 7-bit I2C slave address (datasheet), not an XSA
+ * memory-map address, so it is not a TODO. Which bus it hangs off IS a TODO.
+ */
+&i2c0 {                               /* TODO_FROM_XSA: i2c0 vs i2c1 (MIO/EMIO choice) */
+	status = "okay";
+	clock-frequency = <100000>;
+	rtc@68 {
+		compatible = "maxim,ds3231";
+		reg = <0x68>;
+		/* SQW/INT pin, if routed: */
+		/* interrupt-parent = <&intc>; interrupts = <0 TODO_FROM_XSA 4>; */
+	};
+};
+/* Variant B (AXI IIC): delete the &i2c0 block above and use
+&axi_iic_0 {                          // TODO_FROM_XSA: label
+	status = "okay";
+	rtc@68 { compatible = "maxim,ds3231"; reg = <0x68>; };
+};
+*/
+
+/* ---- Generic UIO, only if Task 1/2 exposes a custom PL block ----
+ * Use ONE of the two forms. Delete the unused one.
+ */
+&amba_pl {
+	uio_pl0: uio@TODO_FROM_XSA {
+		compatible = "generic-uio";
+		reg = <TODO_FROM_XSA TODO_FROM_XSA>;       /* base, size */
+		interrupt-parent = <&intc>;
+		interrupts = <0 TODO_FROM_XSA 4>;          /* SPI number, level-high */
+	};
+};
+/* Form 2: retarget an existing generated node (no new address):
+&TODO_FROM_XSA_custom_ip_label { compatible = "generic-uio"; };
+*/

@@ -1,0 +1,8 @@
+Tool checks on 2026-11-22:
+- jsdom: not installed; require.resolve('jsdom') failed.
+- Icarus Verilog (iverilog/vvp): not installed.
+- Verilator: not installed.
+- Vivado / XSim: not installed.
+- arm-linux-gnueabihf-gcc: not installed.
+- aarch64-linux-gnu-gcc: not installed.
+- npm jsdom install attempt: timed out after 25 seconds; earlier attempt reported EAI_AGAIN resolving registry.npmjs.org.

@@ -1,0 +1,823 @@
+make -C /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/core test
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/core'
+./build/test_core
+PASS  cycle_starts_on
+PASS  cycle_timing
+PASS  cycle_stagger
+PASS  cycle_restart_on_xy_change
+PASS  cycle_hot_override
+PASS  cycle_hot_release_restarts_on
+PASS  temp_below_target_off
+PASS  temp_one_by_one
+PASS  temp_hysteresis
+PASS  temp_min_on
+PASS  temp_min_off
+PASS  temp_start_delay
+PASS  temp_rotation
+PASS  temp_rotation_timed
+PASS  temp_age_curve
+PASS  temp_rh_influence
+PASS  critical_all_on_override
+PASS  critical_in_cycle_off_phase
+PASS  critical_clear_hysteresis
+PASS  critical_pad_forced_continuous
+PASS  sensor_brief_dropout_holds
+PASS  sensor_lost_fallback_pattern
+PASS  sensor_recovery_debounced
+PASS  sensor_lost_heater_pad_off
+PASS  fanfail_raised_when_rising
+PASS  fanfail_not_raised_flat_or_falling
+PASS  fanfail_clears
+PASS  fanfail_ignored_below_target
+PASS  pad_hot_needs_airflow_delay
+PASS  pad_blocked_without_airflow
+PASS  pad_dry_case
+PASS  pad_dry_min_temp
+PASS  pad_pulse_mode
+PASS  pad_sump_float
+PASS  pad_absolute_temp_limit
+PASS  pad_rh_block_limit
+PASS  heater_hysteresis
+PASS  heater_pad_interlock
+PASS  heater_hw_fault
+PASS  heater_min_on_off
+PASS  heater_blocked_by_fan_count
+PASS  heater_max_on
+PASS  heater_off_in_critical_phase
+PASS  lights_window
+PASS  lights_wrap_midnight
+PASS  lights_two_windows
+PASS  lights_time_invalid_holds
+PASS  lights_none_configured
+PASS  invalid_settings_failsafe
+PASS  null_args
+PASS  ms_counter_wraparound
+PASS  mode_switch_resets
+PASS  fan16_all_cycle
+PASS  fan16_temp_stages
+PASS  fan10_of_16_installed
+PASS  noncontiguous_installed
+PASS  slots_beyond_fan_count_ignored
+PASS  zero_temp_fans_reported
+PASS  zero_cycle_fans
+PASS  mixed_roles
+PASS  hot_override_only_cycle_fans
+PASS  cycle_stagger_installed_only
+PASS  role_change_restarts_cycle
+PASS  rh_influence_needs_temp_fan
+PASS  manual_on_excluded_from_cycle
+PASS  manual_off_stays_off_in_cycle
+PASS  manual_off_excluded_from_temp_stages
+PASS  manual_on_in_temp_mode_and_release
+PASS  manual_toggle_keeps_cycle_phase
+PASS  hot_override_skips_manual_cycle_fan
+PASS  hot_override_fan_limit_counts_auto_only
+PASS  critical_overrides_manual_and_skips_uninstalled
+PASS  sensor_lost_fallback_mixed
+PASS  pad_airflow_from_manual_fan
+PASS  heater_interlock_counts_manual_fans
+PASS  stage_group_together
+PASS  stage_group_mixed_with_ungrouped
+PASS  stage_group_rotation
+PASS  stage_group_manual_member_leaves_group
+PASS  lead_fan_setter_before_first_tick
+PASS  lead_fan_setter_skips_non_temp
+PASS  lead_fan_getter_follows_rotation
+PASS  lead_fan_kept_over_bad_settings
+PASS  light_prog_by_day
+PASS  light_prog_several_windows_per_day
+PASS  light_prog_before_first_row
+PASS  light_prog_replaces_windows
+PASS  light_prog_wrap_midnight_and_time_invalid
+PASS  light_prog_validation
+PASS  fan_cfg_validation
+PASS  failsafe_installed_only
+PASS  failsafe_all_16_when_count_bad
+PASS  expand_helper
+PASS  legacy_and_expanded_agree
+
+94 scenarios: 94 PASS, 0 FAIL
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/core'
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/hal && gcc -std=gnu11 -Wall -Wextra -Wpedantic -Werror *.c -o /tmp/hal_test -lm && /tmp/hal_test selftest
+PASS  crc16
+PASS  json
+PASS  io_sim
+PASS  io_sysfs_gpio
+PASS  io_led
+PASS  io_axi_gpio
+PASS  io_hold
+hal: io_close failed driving safe outputs: Bad file descriptor
+PASS  io_axi_safety
+PASS  modbus_config_todo_console
+PASS  modbus_rtu_pty
+PASS  vsensor
+PASS  watchdog_pl
+PASS  clock_rtc
+
+13 PASS, 0 FAIL (scratch dir /tmp/haltestifrRVv)
+make -C /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/modules test
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/modules'
+== alarms scenarios
+[PASS] delay-on: no raise before delay, raise after
+[PASS] glitch shorter than delay-on is ignored
+[PASS] hysteresis: stays active in band (28..30), clears <= 28 after delay-off
+[PASS] de-dup: chattering around trip raises once
+[PASS] latching: RTN holds until ack; ack clears
+[PASS] acked while active: latching alarm clears itself when condition ends
+[PASS] buzzer: critical fast beep, warning slow, ack silences, relay independent
+[PASS] mute: silences until new alarm; critical re-sounds after timeout
+[PASS] de-dup group: second member joins silently, no new RAISED/un-mute
+[PASS] invalid sensor: fault_on_invalid raises; hold-last otherwise
+[PASS] 32-bit ms wrap does not break delays
+[PASS] cfg validation rejects bad hysteresis
+[PASS] ack_mask: acks only the named channel, buzzer stays while another is unacked
+== alarms: 13 scenarios, 13 passed, 0 failed
+
+== power (ATS) scenarios
+[PASS] boot on healthy grid: EB closes only after bbm, GEN never
+[PASS] grid flicker shorter than debounce: no generator start
+[PASS] full sequence: fail -> start -> stabilise -> open EB -> BBM -> close GEN -> return -> cooldown
+[PASS] start retries: 2 failed attempts then success
+[PASS] all attempts fail: LOCKOUT alarm, EB stays closed, recovers on grid return
+[PASS] lockout manual reset starts a new round of attempts
+[PASS] grid returns while generator is starting: abort, EB never opened
+[PASS] EB welded closed: FAULT, GEN never closes, reset retries safely
+[PASS] both feedbacks closed: INTERLOCK fault, outputs off
+[PASS] interlock filter: unit tests of grants
+[PASS] staggered load restart (grid: all loads in order; gen: only allowed loads)
+[PASS] generator trips while on GEN (grid still down): recovers via new start
+[PASS] grid fails again during cooldown: re-transfers to running generator
+[PASS] no-feedback mode: timed confirmation still sequences safely
+[PASS] manual test run on grid: run request ON, contactors untouched, drops with the request
+[PASS] grid fails during a test run: normal transfer, no glitch, no parallel
+[PASS] manual_start does not restart a locked-out ATS (reset_cmd is the only way)
+== power: 17 scenarios, 17 passed, 0 failed
+
+== feed scenarios
+[PASS] normal cycle: M4 first, M1 after lead; M1 stops first, M4 runs on
+[PASS] min OFF: restart request waits min_off after both motors stopped
+[PASS] max starts per hour: 4th start blocked until oldest ages out
+[PASS] max run: one retry then ALARM; reset clears
+[PASS] first attempt fails, retry succeeds: no alarm
+[PASS] motor overload: stop at once, retry once, then alarm
+[PASS] run feedback missing -> failure
+[PASS] schedule windows incl. midnight wrap; stop at window end is sequenced
+[PASS] generator block: no start; running cycle stops immediately without alarm
+[PASS] extreme heat block with hysteresis
+[PASS] sensor self-checks
+[PASS] pan sensor stuck FULL flagged after pan_stuck_ms (alarm flag only)
+[PASS] end-of-line pan full: M1 stops first, M4 short run-on
+[PASS] 32-bit ms wrap: cycle and min-off work across rollover
+[PASS] Fix 5g-3: operator start / hold (feed_start, feed_stop)
+[PASS] Fix 5g-3: start_req never bypasses a block or gate
+== feed: 16 scenarios, 16 passed, 0 failed
+
+ALL SCENARIOS PASS
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/modules'
+make -C /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/storage -f storage.mk test-storage
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/storage'
+build/test_storage
+PASS json_out: nesting, escaping, overflow
+PASS settings: table defaults == core defaults
+PASS settings: defaults round trip
+PASS settings: curve and lights
+PASS settings: clamp reporting
+PASS settings: structural rejects
+PASS settings: unknown and missing fields
+PASS settings: migration v0 -> v1
+PASS settings: newer version refused
+PASS settings: atomic save, crash after temp write
+PASS settings: .bak fallback and corrupt files
+PASS settings: revision persists
+PASS settings v2: defaults carry the fan block
+PASS settings v2: 16 fans round trip (memory + disk)
+PASS settings v2: 10 of 16 fans installed
+PASS settings v2: zero TEMP fans accepted
+PASS settings v2: zero installed fans rejected
+PASS settings v2: bad role/mode/id/type rejected
+PASS settings v2: group and offset out of range clamped
+PASS settings v2: light program round trip + rules
+PASS settings v2: migration v1 -> v2 (and v0 -> v2)
+PASS settings v2: version / revision names
+PASS settings v2: MANUAL mode never restored from file
+PASS settings v2: file without fans[] / fan_mode shortcut
+PASS settings put: partial PUT keeps all other fields
+PASS settings put: no base_version refused
+PASS settings put: stale base_version -> STALE
+PASS settings put: version / revision aliases
+PASS settings put: fans merge by id
+PASS settings put: fan_count grow / shrink
+PASS settings put: invalid PUT leaves everything untouched
+PASS contract-E adapter: unit conversion, full fan block and explicit unsupported-field rejection
+PASS state: first boot and AUTO resume
+PASS state: full round trip
+PASS state: manual still valid after reboot
+PASS state: manual expired during downtime
+PASS state: v1 source values migrate to contract source names
+PASS state: corrupt, forever-manual, newer, .bak
+PASS state: age hold when clock not ok
+-- logstore, requested backend: csv
+PASS logstore: seq continues across restart
+PASS logstore: events_since paging + closed store
+PASS logstore: quoting and code cleaning
+PASS logstore: retention keeps newest event and seq
+PASS logstore: csv rotation keeps at most N files
+PASS logstore: write errors counted, retry works
+PASS logstore: fallback when sqlite cannot open
+-- sqlite scenarios skipped (built without HAVE_SQLITE3)
+storage tests: 46 passed, 0 failed
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/storage'
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && make -f daemon/main/main.mk test-main
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+cc -std=c11 -Wall -Wextra -Werror -O2 -g -DGLUE_TEST_HOOKS  -Idaemon/main -Idaemon/main/../http/main -Idaemon/main/../modules -Idaemon/main/../modules/include -Idaemon/main/../core -Idaemon/main/../storage -Idaemon/main/../core -Idaemon/main/../hal -Idaemon/main/../hal -o test_main daemon/main/../core/core.c daemon/main/../hal/hal_clock.c daemon/main/../hal/hal_json.c daemon/main/../hal/io.c daemon/main/../hal/modbus_rtu.c daemon/main/../hal/vsensor.c daemon/main/../hal/watchdog.c daemon/main/../http/main/http_server.c daemon/main/../http/main/http_util.c daemon/main/../modules/alarms.c daemon/main/../modules/feed.c daemon/main/../modules/power.c daemon/main/../storage/atomic_file.c daemon/main/../storage/engine_time.c daemon/main/../storage/json_out.c daemon/main/../storage/logstore.c daemon/main/../storage/settings.c daemon/main/../storage/state_store.c daemon/main/alarm_wire.c daemon/main/cmdq.c daemon/main/daemon.c daemon/main/feed_wire.c daemon/main/hal_glue.c daemon/main/power_wire.c daemon/main/status.c daemon/main/tests/test_main.c -lm -lm
+POULTRYD_QUIET=1 ./test_main
+PASS cmdq precedence matrix (4x4 contract sources; HMI/ETH same rank)
+PASS cmdq clear by lower source rejected
+PASS cmdq clear by higher source ok
+PASS cmdq cleared -> AUTO, no overrides
+PASS cmdq cloud cannot end local manual
+PASS cmdq local can end local manual
+PASS cmdq bad fan index -> BADARG
+PASS cmdq manual active before expiry
+PASS cmdq expiry returns to AUTO
+PASS cmdq expiry logs one event
+PASS cmdq duration 0 -> default (never forever)
+PASS cmdq duration clamped to max
+PASS cmdq export/import keeps active override
+PASS cmdq import drops expired override
+PASS cmdq ring accepts exactly CMDQ_RING
+PASS cmdq overflow -> DAEMON_ERR_FULL
+PASS cmdq drains after apply
+PASS safety: no hazard -> manual obeyed, no masks
+PASS safety: critical heat forces fans ON, masks fan1
+PASS safety: critical heat masks manual heater ON
+PASS safety: sump low forces pad OFF, reason reported
+PASS safety: heater hw fault forces heater OFF, reason reported
+PASS ramp: cool start is NORMAL, no alarms
+PASS ramp: above critical -> CRITICAL phase + alarm
+PASS ramp: critical -> all fans ON through io
+PASS ramp: heater OFF in critical
+PASS ramp: healthy, watchdog kicked every tick
+PASS dropout: valid before
+PASS dropout: temp invalid in status
+PASS dropout: SENSOR_LOST phase + alarm (fallback)
+PASS dropout: sensor reported invalid in JSON data
+PASS dropout: fallback is healthy, watchdog still kicked
+PASS watchdog: NOT kicked on unhealthy ticks (io write failure)
+PASS watchdog: kicking resumes when healthy
+PASS late: tick runs
+PASS late: exactly one TICK_LATE event
+PASS late: no burst (same instant is not due again)
+PASS late: exactly one tick executed
+PASS late: max lag tracked
+PASS late: next tick after +1 s
+PASS sighup: put_settings ok
+PASS sighup: loop does not stop
+PASS sighup: bad file keeps old settings
+PASS sighup: failure logged as event
+PASS sighup: good file is applied
+PASS sigterm: requests stop
+PASS shutdown: watchdog disarmed
+PASS shutdown: outputs safe
+PASS shutdown: state saved clean
+PASS clock bad -> age held flag + clock_ok false in status
+PASS api: put_settings with out-of-range values accepted
+PASS api: err text lists clamped fields
+PASS api: revision incremented
+PASS api: settings json valid + clamped value stored
+PASS api: invalid settings rejected (critical <= target)
+PASS api: garbage json rejected
+PASS api: rejected put leaves revision alone
+PASS api: partial put with base_version accepted
+PASS api: partial put changed only critical_c
+PASS api: stale base_version -> DAEMON_ERR_STALE
+PASS api: put without base_version refused, nothing reset
+PASS api: local command accepted
+PASS api: cloud command rejected by precedence
+PASS api: status shows MANUAL + fan2 OFF
+PASS api: status json valid, has key fields
+PASS api: health json valid
+PASS api: events paging yields valid JSON and walks all events
+PASS api: tiny buffer -> negative, no overflow
+PASS fix4: tagged command accepted
+PASS fix4: result is PENDING before the tick
+PASS fix4: result is APPLIED after the tick, with a time
+PASS fix4: unknown tag -> UNKNOWN, tag 0 -> UNKNOWN
+PASS fix4: fan2 override is held (MANUAL)
+PASS fix4: two overrides
+PASS fix4: CLEAR_OUTPUT accepted
+PASS fix4: only fan2 override removed, still MANUAL
+PASS fix4: last override cleared -> mode AUTO
+PASS fix4: CLEAR_OUTPUT with nothing to clear is applied (idempotent)
+PASS fix4: CLEAR_OUTPUT bad index refused
+PASS fix4: cloud CLEAR_OUTPUT rejected while local holds
+PASS fix4: cloud accepted after local cleared
+PASS fix4: local queued behind it
+PASS fix4: both applied (local after cloud is fine)
+PASS fix4: health has tick_age_ms, boot_count, clock_ok, settings_version
+PASS fix4: status has ts, settings_version, target_c
+PASS fix4: events has ok, epoch, oldest_seq, last_seq, per-event ts + kind
+PASS lead fan: daemon reboots on the saved state
+PASS lead fan: saved lead fan 2 survives the reboot
+PASS alarm wire: quiet while healthy
+PASS alarm wire: sensor_lost active and unacked
+PASS alarm wire: CRITICAL drives the alarm relay (status + real channel)
+PASS alarm wire: buzzer sounds while unacked (1 s on / 1 s off pattern)
+PASS alarm wire: exactly one ALARM_ON event for sensor_lost
+PASS alarm wire: ack accepted
+PASS alarm wire: ack silences the buzzer, nothing unacked
+PASS alarm wire: relay is NOT changed by ack (alarm still active)
+PASS alarm wire: one ALARM_ACK event, still one ALARM_ON
+PASS alarm wire: heater enabled by settings
+PASS alarm wire: heater_hw_fault is raised (WARNING)
+PASS alarm wire: WARNING beeps, but does NOT drive the alarm relay
+PASS alarm wire: alarm clears by itself, buzzer off, ALARM_OFF logged
+PASS mute: critical alarm sounding before the mute
+PASS mute: mute_min 2000 refused (max 1440)
+PASS mute: mute_alarm accepted
+PASS mute: buzzer silent and status says muted
+PASS mute: still unacked, relay NOT changed by mute
+PASS mute: stays silent for the first 50 s of the 1 min
+PASS mute: after mute_min the buzzer sounds again (CRITICAL still unacked)
+PASS mute: mute_min 0 accepted
+PASS mute: mute_min 0 = silent until a new alarm (still silent after 10 min)
+PASS mute: no extra ALARM events from muting
+PASS mute: ack with mute accepted
+PASS mute: ack + mute: acked, nothing unacked, silent
+PASS sync: accepted in sim
+PASS sync A (sim): host/fake clock NOT changed
+PASS sync A (sim): reported as dropped, one CLOCK_SYNC_SIM event, no CLOCK_SYNC
+PASS sync B: accepted
+PASS sync B: the clock was set to the requested time (+1 s tick)
+PASS sync B: status utc follows the new time
+PASS sync B: command applied, one CLOCK_SYNC event
+PASS sync B: no alarm, no buzzer from a time jump
+PASS sync C: 1970-era value refused
+PASS sync C: year 2100 refused
+PASS sync C: one second before 2025 refused
+PASS sync C: 2025-01-01 itself accepted
+PASS sync C: backwards jump works too
+PASS sync D: first accepted
+PASS sync D: second accepted
+PASS sync D: last request wins
+PASS sync E: accepted (the failure only shows when it runs)
+PASS sync E: setter failed (not root): time unchanged, command DROPPED, CLOCK_SYNC_FAIL logged
+PASS sync E: daemon healthy after the failure
+PASS power A: enabled, ATS in GRID, source EB, EB closed all the time (held at boot)
+PASS power A: boot sync logged, resumed on grid
+PASS power A: no restart gate after a plain daemon start, all fans run
+PASS power B: sequence GEN_START > STABILISE > OPEN_EB > BREAK > CLOSE_GEN > ON_GEN, in order
+PASS power B: GRID and GEN contactors were NEVER closed together
+PASS power B: on the generator: GEN closed, EB open, source GEN
+PASS power B: every fan is OFF while the contactors move (gated, although the core wants them ON)
+PASS power B: staggered restart: fans come back one by one (never 2 in one second), first and last 9+ s apart
+PASS power B: all 4 fans back, gate released
+PASS power B: generator started once, events POWER_STATE + POWER_GEN_START logged
+PASS power B: grid_fail WARNING raised once (buzzer alarm), last_transfer_ts set
+PASS power B: state JSON has the power block
+PASS power C: back on grid: EB closed, GEN open, source EB, state GRID
+PASS power C: COOLDOWN seen, then the generator run request dropped
+PASS power C: never paralleled, fans off during the move back, all fans back after
+PASS power C: grid_fail alarm cleared, ALARM_OFF logged
+PASS power D: 3 failed starts -> GEN_LOCKOUT
+PASS power D: the EB contactor was never opened, fans never gated
+PASS power D: gen_start_fail is CRITICAL: alarm relay on, one ALARM_ON
+PASS power D: grid returns -> LOCKOUT ends by itself, state GRID, alarm cleared
+PASS power E: boot sync resumed ON_GEN (never assumes GRID), GEN stays closed, EB stays open
+PASS power E: no gate after the restart, fans run on the generator
+PASS power E: grid is back for 60+ s -> transfers back to EB without paralleling
+PASS power E: shutdown does not move the contactors (hold): EB stays closed
+PASS power F: paralleled at boot -> both opened, FAULT latched, alarm ats_fault + POWER_FAULT event
+PASS power G: cold start waits the break-before-make time before closing EB
+PASS power G: then EB closes, state GRID, no gate
+PASS power H: 1 of 5 power channels -> startup refused (all or none)
+PASS power H: contactor output without "hold":true -> startup refused
+PASS power I: no power channels -> disabled, JSON says so, nothing gated
+PASS manual feeders: all five outputs installed and OFF at boot
+PASS manual feeders: ON command accepted
+PASS manual feeders: individual output latched ON
+PASS manual feeders: ON command accepted
+PASS manual feeders: individual output latched ON
+PASS manual feeders: ON command accepted
+PASS manual feeders: individual output latched ON
+PASS manual feeders: ON command accepted
+PASS manual feeders: individual output latched ON
+PASS manual feeders: ON command accepted
+PASS manual feeders: individual output latched ON
+PASS manual feeders: OFF command accepted
+PASS manual feeders: one line OFF does not change the other four
+PASS manual feeders: invalid sixth channel rejected
+PASS manual feeders: status JSON exposes the five named manual outputs
+PASS pwrcmd A: gen_start without ATS channels refused
+PASS pwrcmd A: reset_power refused too
+PASS pwrcmd B: before the command: GRID, generator off
+PASS pwrcmd B: gen_start (20 s) accepted
+PASS pwrcmd B: run request ON, command applied, one POWER_GEN_TEST event
+PASS pwrcmd B: still on grid: EB closed, GEN open, ATS GRID, fans untouched
+PASS pwrcmd B: status shows the time left (1..20 s)
+PASS pwrcmd B: state JSON has power.gen_test_left_s and gen_start true
+PASS pwrcmd B: after 20 s the run request drops by itself, time left 0
+PASS pwrcmd B: GRID, EB never opened, never paralleled, one GEN_START + one GEN_STOP event
+PASS pwrcmd B: default time is 600 s (duration_s 0)
+PASS pwrcmd B: a huge duration_s is capped to the manual limit (14400 s)
+PASS pwrcmd B: reset_power when nothing is wrong is refused, reason logged
+PASS pwrcmd B: the test run is not disturbed by that
+PASS pwrcmd C: transferred to the generator the normal way
+PASS pwrcmd C: the test run is over (the ATS owns the generator now)
+PASS pwrcmd C: gen_start during ON_GEN refused (ATS busy), reason logged
+PASS pwrcmd C: grid back: GRID, EB closed, generator STOPPED (the old 4 h test did not come back), never paralleled
+PASS pwrcmd D: 3 failed starts -> GEN_LOCKOUT, EB never opened
+PASS pwrcmd D: gen_start in LOCKOUT refused (reset_power first), generator not requested
+PASS pwrcmd D: reset_power accepted
+PASS pwrcmd D: command applied, POWER_RESET_CMD logged, new attempt started (GEN_START), EB still closed
+PASS pwrcmd D: the repaired generator takes the load: ON_GEN, never paralleled, gen_start_fail alarm cleared
+PASS pwrcmd E: paralleled at boot -> FAULT, both opened, alarm
+PASS pwrcmd E: gen_start in FAULT refused
+PASS pwrcmd E: reset_power accepted
+PASS pwrcmd E: after the reset the ATS passes through BREAK with both contactors OPEN
+PASS pwrcmd E: EB closes again, GEN stays open, FAULT alarm cleared, never paralleled
+PASS pwrcmd E: the module then runs its normal 120 s COOLDOWN (existing module rule: it cannot know the generator was idle)
+PASS pwrcmd E: cooldown over: GRID, run request OFF, EB closed
+PASS hb A: no pl_heartbeat channel -> disabled, zero toggles
+PASS hb B: channel present -> enabled, nothing toggled before the first tick
+PASS hb B: first healthy tick -> one toggle, output HIGH
+PASS hb B: the level changes on every one of 6 further ticks
+PASS hb B: toggles == ticks == watchdog kicks (same place, same rule)
+PASS hb B: /api/health reports the heartbeat
+PASS hb C: no toggle on 3 unhealthy ticks, level frozen
+PASS hb C: the watchdog kick stops at the same time
+PASS hb C: toggling resumes with the next healthy ticks
+PASS hb D: stalled loop -> no toggle, level frozen (a silent PL timeout is intended)
+PASS hb D: after the stall exactly one late tick runs and toggles once
+PASS hb E: shutdown makes no toggle
+PASS hb F: pl_heartbeat as an input -> startup refused
+PASS 27ch: sim/io_map.json can be read
+PASS 30ch A: all 30 configured outputs exist as outputs
+PASS 30ch A: all five non-feeder safety/power inputs exist as inputs
+PASS 30ch A: fan1..fan16 follow the naming fan%d
+PASS 27ch A: ATS outputs are hold (eb/gen contactor, gen_start); gen_stop and feed motors are not
+PASS 27ch B: default 4 fans: fan5..fan16 are driven OFF (not left at the failsafe ON of fan5..fan8)
+PASS 27ch C: PUT fan_count 16 accepted
+PASS 27ch C: status shows 16 fans
+PASS 27ch C: /api/state fans[] has 16 entries
+PASS 27ch C: fan_count 17 is clamped to 16 and reported
+PASS 27ch C: still 16 fans after the clamp
+PASS 27ch D: put 16 in a hot shed
+PASS 27ch D: CRITICAL heat -> all 16 sim fan channels ON
+PASS 27ch D: clean stop -> failsafe pattern: exactly fan1..fan8 ON
+PASS 27ch E: 4-fan map: fan_count 5 refused, error names fan5
+PASS 27ch E: still 4 fans after the refusal
+PASS ack5: heater enabled by settings
+PASS ack5: sensor_lost (CRITICAL) and heater_hw_fault (WARNING) both active and unacked
+PASS ack5: state JSON fits
+PASS ack5: alarms[] lists sensor_lost with level, state, acked:false, since, text
+PASS ack5: alarms[] lists heater_hw_fault as WARNING
+PASS ack5: since = the time of the alarm (after the sensor dropout at t=21 s, not after now)
+PASS ack5: old object kept as alarm_summary
+PASS ack5: ack heater_hw_fault only: accepted
+PASS ack5: command 71 applied
+PASS ack5: only heater_hw_fault acked, sensor_lost still unacked
+PASS ack5: one ALARM_ACK for heater_hw_fault, none for sensor_lost
+PASS ack5: buzzer still sounds for the unacked CRITICAL
+PASS ack5: alarms[] shows heater acked:true and sensor_lost acked:false
+PASS ack5: ack heater again: accepted at submit
+PASS ack5: ack grid_fail (not active): accepted at submit
+PASS ack5: already acknowledged -> DROPPED + ALARM_ACK_REFUSED
+PASS ack5: not active -> DROPPED + ALARM_ACK_REFUSED
+PASS ack5: refusals changed nothing (sensor_lost still unacked, still one ALARM_ACK)
+PASS ack5: two alarms in one mask -> BADARG
+PASS ack5: ack sensor_lost + mute: accepted
+PASS ack5: command 75 applied, nothing unacked, buzzer silent
+PASS ack5: relay still on (ack never changes it), one ALARM_ACK each
+PASS ack5: cleared alarm leaves alarms[] (ALARM_OFF once)
+PASS ack5: clock{} without RTC: source system, offset_s null
+PASS ack5: board{} without config: ids null, daemon version, agent null
+PASS ack5: all + one in the same tick: nothing unacked, both applied, one ALARM_ACK per alarm
+PASS ack5: board{} shows device_id and firmware from daemon.json
+PASS ack5: board{} free_mem_kb is a number here (Linux)
+PASS ack5: quiet shed: alarms[] is empty
+PASS ack5: manual feeder status has five named channels, all OFF after boot
+PASS shape A: state JSON fits in 8 kB with 16 fans
+PASS shape A: fans[] has 16 entries, ids 1..16
+PASS shape A: default fans are TEMP role: fan 1..4 installed AUTO, fan 5 not installed
+PASS shape A: TEMP fans: next_change_s null (they follow the temperature)
+PASS shape A: stage = number of TEMP stages running = fans on
+PASS shape A: phase NORMAL (upper case), cmd_source auto
+PASS shape A: pad disabled in the default settings: reason disabled
+PASS shape A: ts_ist = UTC + 5:30 (epoch 1800000000 = 08:00 UTC = 13:30 IST)
+PASS shape A: sensor{} (temp, rh, valid, age_s, sensors[])
+PASS shape A: heater{} and lights{} AUTO
+PASS shape A: net{} keys present, all null
+PASS shape A: buzzer{} has muted_until null when quiet
+PASS shape A: old keys kept (outputs, sensors, control, masks)
+PASS shape B: settings (4 CYCLE fans, pad on) accepted
+PASS shape B: pad enabled, cool shed: reason no_demand
+PASS shape B: CYCLE AUTO fans report next_change_s >= 1
+PASS shape B: next_change_s never lied over 650 s and the fans really flipped as announced (>= 8 flips)
+PASS shape C: settings accepted
+PASS shape C: fan 2 is TEMP: next_change_s null (it follows the temperature)
+PASS shape C: fan 3 MANUAL_ON from settings: on, no timer, no manual_until
+PASS shape C: with a TEMP fan and a held fan the cycle ranks change; next_change_s still true (>= 4 flips)
+PASS shape D: hold fan 4 OFF for 300 s accepted
+PASS shape D: fan 4 MANUAL_OFF with manual_until = now + 300, commanded off, no timer
+PASS shape D: cmd_source retains UART_HMI
+PASS shape D: while held OFF, the cycle still wants fan 4 ON in its ON window: desired true, commanded false
+PASS shape E: pad held ON by the operator: reason manual_on
+PASS shape E: sump low: pad forced off, reason sump_low
+PASS shape E: lights held ON: on true, mode MANUAL
+PASS shape F: sensor lost: phase FALLBACK
+PASS shape F: sensor{}: valid false, temp/rh/age_s null, the sensor listed invalid
+PASS shape F: in FALLBACK no fan announces a next change
+PASS shape G: mute 10 min accepted
+PASS shape G: buzzer muted, muted_until = now + 10 min (+-3 s)
+PASS shape G: mute until the next new alarm: muted true, muted_until null
+PASS shape H: hot shed: pad turns on with reason hot; reason never disagrees with the output
+NOTE Part 1 run_storage_tests() not present (stubs in use), skipped
+
+301 passed, 0 failed
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && make -f daemon/main/main.mk sim && mkdir -p sim_data && ./poultryd --sim --selftest --config daemon/main/sim/daemon.json
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+cc -std=c11 -Wall -Wextra -Werror -O2 -g  -Idaemon/main -Idaemon/main/../http/main -Idaemon/main/../modules -Idaemon/main/../modules/include -Idaemon/main/../core -Idaemon/main/../storage -Idaemon/main/../core -Idaemon/main/../hal -Idaemon/main/../hal -o poultryd daemon/main/../core/core.c daemon/main/../hal/hal_clock.c daemon/main/../hal/hal_json.c daemon/main/../hal/io.c daemon/main/../hal/modbus_rtu.c daemon/main/../hal/vsensor.c daemon/main/../hal/watchdog.c daemon/main/../http/main/http_server.c daemon/main/../http/main/http_util.c daemon/main/../modules/alarms.c daemon/main/../modules/feed.c daemon/main/../modules/power.c daemon/main/../storage/atomic_file.c daemon/main/../storage/engine_time.c daemon/main/../storage/json_out.c daemon/main/../storage/logstore.c daemon/main/../storage/settings.c daemon/main/../storage/state_store.c daemon/main/alarm_wire.c daemon/main/cmdq.c daemon/main/daemon.c daemon/main/feed_wire.c daemon/main/hal_glue.c daemon/main/main.c daemon/main/power_wire.c daemon/main/status.c -lm -lm
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+config: data_dir=./sim_data mode=sim
+ok   settings
+ok   channels (4 fans + pad, heater, light, sump, heater_hw)
+ok   sensors
+SELFTEST PASS
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && rm -rf sim_data poultryd test_main
+== FAST DAEMON SUITES PASS ==
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && make -f daemon/main/main.mk sim
+make[1]: Entering directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+cc -std=c11 -Wall -Wextra -Werror -O2 -g  -Idaemon/main -Idaemon/main/../http/main -Idaemon/main/../modules -Idaemon/main/../modules/include -Idaemon/main/../core -Idaemon/main/../storage -Idaemon/main/../core -Idaemon/main/../hal -Idaemon/main/../hal -o poultryd daemon/main/../core/core.c daemon/main/../hal/hal_clock.c daemon/main/../hal/hal_json.c daemon/main/../hal/io.c daemon/main/../hal/modbus_rtu.c daemon/main/../hal/vsensor.c daemon/main/../hal/watchdog.c daemon/main/../http/main/http_server.c daemon/main/../http/main/http_util.c daemon/main/../modules/alarms.c daemon/main/../modules/feed.c daemon/main/../modules/power.c daemon/main/../storage/atomic_file.c daemon/main/../storage/engine_time.c daemon/main/../storage/json_out.c daemon/main/../storage/logstore.c daemon/main/../storage/settings.c daemon/main/../storage/state_store.c daemon/main/alarm_wire.c daemon/main/cmdq.c daemon/main/daemon.c daemon/main/feed_wire.c daemon/main/hal_glue.c daemon/main/main.c daemon/main/power_wire.c daemon/main/status.c -lm -lm
+make[1]: Leaving directory '/mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS'
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && BIN=$PWD/poultryd SIM=$PWD/daemon/main/sim sh daemon/http/tests/test_http.sh
+ok   - health open (no token)
+ok   - health has the contract keys
+ok   - health: engine ticking (tick_age_ms < 1500, ok)
+ok   - health version is a string (update.sh needs it)
+ok   - POST health -> 405
+ok   - 405 body has error + msg
+ok   - status without token -> 401
+ok   - 401 body: ok false, error unauthorized, msg
+ok   - status wrong token -> 401
+ok   - wrong token on trusted loopback still 401
+ok   - cloud token -> 200
+ok   - hmi token -> 200
+ok   - eth token -> 200
+ok   - token of server 1 is wrong on server 2 (only cloud token there)
+ok   - trust_loopback: no token -> 200
+ok   - old single key http.token works as cloud token
+ok   - unknown path 404 (before auth)
+ok   - 404 body
+ok   - duplicate tokens: HTTP refuses to run (port closed)
+ok   - duplicate tokens: the control loop keeps running
+ok   - duplicate tokens: HTTP_AUTH_FAIL in the event log
+ok   - GET /api/state
+ok   - state has engine keys + contract D keys already available (buzzer, alarm_relay since 5b, power since 5c, feeders since manual-feeder revision)
+ok   - GET /api/status (alias)
+ok   - state and status have the same keys
+ok   - POST state -> 405
+ok   - cmd set_fan_mode MANUAL_ON -> 202
+ok   - 202 body: queued, id, source ONLINE_WEB
+ok   - GET /api/command/C1 becomes applied
+ok   - applied_at is an epoch number
+ok   - status after the tick: manual, fan1 ON
+ok   - mode manual, fan1 true
+ok   - body source field is ignored
+ok   - still ONLINE_WEB
+ok   - no id given: daemon makes one
+ok   - generated id H3 can be polled
+ok   - same id again (different body) -> 202 duplicate
+ok   - duplicate:true and state applied
+ok   - fan1 still ON: the duplicate did not run
+ok   - fan1 true
+ok   - set_fan_mode AUTO for fan1
+ok   - AUTO command applied
+ok   - fan2 and fan3 are still held
+ok   - mode still manual, 2 overrides left
+ok   - AUTO for fan2
+ok   - AUTO for fan3
+ok   - last override cleared: mode AUTO again
+ok   - mode auto, 0 overrides
+ok   - set_light_mode ON
+ok   - light command applied
+ok   - status: light on
+ok   - light true
+ok   - set_light_mode AUTO
+ok   - ETH token command -> source ETH_CTRL
+ok   - source ETH_CTRL
+ok   - cloud command while local holds -> 409
+ok   - 409 body: rejected_precedence, state rejected
+ok   - the rejected id can be polled
+ok   - state rejected + msg
+ok   - HMI token (same rank) may replace
+ok   - source UART_HMI
+ok   - HMI clears fan4
+ok   - loopback no token -> LOCAL_AUTO
+ok   - source LOCAL_AUTO
+ok   - no token, no trust -> 401
+ok   - POST /api/ack all
+ok   - ack queued
+ok   - ack with mute_min 10
+ok   - mute requested (Fix 5g-1)
+ok   - ack with mute_min 2000 -> 400
+ok   - ack with mute_min 1.5 -> 400
+ok   - ack with mute_min -1 -> 400
+ok   - mute_alarm without value
+ok   - mute_alarm queued
+ok   - mute_alarm value 5 (number)
+ok   - mute_alarm value "5" (text)
+ok   - mute_alarm value 1440
+ok   - mute_alarm value 1441 -> 400
+ok   - invalid_command
+ok   - mute_alarm value -1 -> 400
+ok   - mute_alarm value 2.5 -> 400
+ok   - mute_alarm value abc -> 400
+ok   - ack of one known alarm id
+ok   - ack one alarm queued
+ok   - ack one alarm, not active: poll
+ok   - refused: rejected
+ok   - ack unknown alarm id -> 400
+ok   - invalid_command
+ok   - ack_alarm value = alarm id
+ok   - ack_alarm value unknown -> 400
+ok   - invalid_command (cmd)
+ok   - ack alarm id + mute_min
+ok   - ack alarm id wrong type -> 400
+ok   - state: contract-D keys of 5g-5
+ok   - alarms is the contract-D list
+ok   - old alarms object is alarm_summary
+ok   - clock{ok,synced,source,offset_s}
+ok   - board{...} keys
+ok   - five manual feeder controls exposed at boot
+ok   - state: contract-D shape of 5g-6
+ok   - fans[16]{id,installed,role,mode,desired,commanded,next_change_s,manual_until}
+ok   - not-installed fans: off, no timer
+ok   - phase is NORMAL|CRITICAL|FALLBACK
+ok   - stage is a number, cmd_source is a string
+<string>:1: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+ok   - ts_ist is IST: UTC + 5:30
+ok   - pad{on,reason}, heater{on}, lights{on,mode}
+ok   - sensor{temp,rh,valid,age_s,sensors[]}
+ok   - net{...} keys, all null (no network layer in the daemon)
+ok   - buzzer{on,muted,muted_until}
+ok   - older keys still there
+ok   - ack_alarm as a command
+ok   - GET ack -> 405
+ok   - gen_stop -> 409 not_applicable_amf
+ok   - 409 body explains AMF ownership
+ok   - sync_clock number
+ok   - sync_clock queued
+ok   - sync_clock in sim: poll
+ok   - sim: not applied, says why
+ok   - sync_clock numeric text
+ok   - sync_clock no value -> 400
+ok   - invalid_command
+ok   - sync_clock 1000 -> 400
+ok   - sync_clock 2025-01-01 minus 1 -> 400
+ok   - sync_clock year 2100 -> 400
+ok   - sync_clock fraction -> 400
+ok   - sync_clock text -> 400
+ok   - sync_clock true -> 400
+ok   - sync_clock unauthenticated -> 401
+ok   - main feeder ON
+ok   - main feeder ON applied
+ok   - status: main feeder ON
+ok   - main feeder latched ON
+ok   - feeder line 4 OFF
+ok   - feeder line 4 OFF applied
+ok   - unknown feeder channel -> 400
+ok   - bad feeder state -> 400
+ok   - legacy feed_start rejected
+ok   - feeder command from HMI token
+ok   - feeder command unauthenticated
+ok   - gen_start 10 s
+ok   - gen_start queued
+ok   - gen_start applied
+ok   - status: test run active
+ok   - power.gen_start true, time left 1..10, still GRID, EB closed, GEN open
+ok   - gen_start 2 s replaces the first
+ok   - status: test run over
+ok   - run request dropped by itself, time left 0, EB still closed
+ok   - events: POWER_GEN_TEST logged
+ok   - POWER_GEN_TEST and POWER_GEN_STOP present
+ok   - gen_start without duration
+ok   - gen_start duration_s -5 -> 400
+ok   - gen_start hold:true -> 400
+ok   - gen_start from the HMI token
+ok   - gen_start unauthenticated -> 401
+ok   - reset_power on a healthy ATS
+ok   - reset_power poll
+ok   - refused: nothing to reset
+ok   - reset_power unauthenticated -> 401
+ok   - unknown cmd -> 400
+ok   - unknown_command
+ok   - old stub name set_output -> 400
+ok   - fan17 -> 400
+ok   - fan0 -> 400
+ok   - fan9 above fan_count (4) -> 400
+ok   - engine says invalid_command
+ok   - bad channel text -> 400
+ok   - bad value text -> 400
+ok   - value of wrong type -> 400
+ok   - hold:true -> 400
+ok   - hold_not_supported
+ok   - negative duration_s -> 400
+ok   - bad id characters -> 400
+ok   - cmd missing -> 400
+ok   - clear message
+ok   - bad JSON -> 400
+ok   - invalid_json
+ok   - not an object -> 400
+ok   - empty body -> 400
+ok   - GET /api/command -> 405
+ok   - unknown command id -> 404
+ok   - unknown_id
+ok   - bad command id in path -> 400
+ok   - POST /api/command/x -> 405
+ok   - command poll needs a token
+ok   - queue full -> 503 with Retry-After: 1 (22 refused, 18 queued)
+ok   - engine recovers after the flood
+ok   - settings GET
+ok   - settings carry version and the per-fan block
+ok   - PUT without base_version -> 422
+ok   - base_version_required + current version
+ok   - PUT with base_version
+ok   - 200 body: ok, version+1, applied_at, clamped
+ok   - settings reflect the PUT
+ok   - target 26.5, version +1, others untouched
+ok   - PUT with the stale base -> 409
+ok   - stale_version names the current one
+ok   - PUT clamps and reports
+ok   - clamped lists manual_max_s
+ok   - PUT invalid (target above critical) -> 422
+ok   - invalid_settings
+ok   - after the refusal nothing changed
+ok   - version and target unchanged
+ok   - PUT bad JSON -> 400
+ok   - PUT with legacy name 'version' as the base
+ok   - PUT by the HMI token
+ok   - PUT by ETH token with spoofed source -> 200
+ok   - DELETE settings -> 405
+ok   - settings without token -> 401
+ok   - events default
+ok   - events keys: ok epoch oldest_seq last_seq events
+ok   - every event has seq ts kind
+ok   - seq ascending, last_seq >= max seq
+ok   - kinds are from the contract list
+ok   - boot, config and command kinds all appear
+ok   - events since=2 max=2
+ok   - starts at seq 3, at most 2
+ok   - events max=100000 is capped (200)
+ok   - at most 200 events
+ok   - events since beyond the end
+ok   - empty list, last_seq still there
+ok   - events bad max
+ok   - bad_query
+ok   - events max=0
+ok   - events negative since
+ok   - events need a token
+ok   - events: POST -> 405
+ok   - all events, to look for the PUT sources
+ok   - settings PUT by cloud logged as ONLINE_WEB (source 1)
+ok   - settings PUT by HMI logged as UART_HMI (source 2)
+ok   - settings PUT by ETH logged as ETH_CTRL (source 3), caller source ignored
+ok   - DELETE status 405
+ok   - POST status 405
+ok   - oversize body -> 413
+ok   - body_too_large
+ok   - oversize settings document -> 413
+ok   - settings body_too_large
+ok   - oversize header -> 431
+ok   - chunked rejected -> 400
+ok   - 20 rapid requests all 200
+ok   - 20 concurrent: only 200/503, none lost
+ok   - 4 stalled clients: 10 requests still served
+ok   - stalled clients dropped at ~5 s
+ok   - 8 stalled fill the table: 9th client gets 503 (not a hang)
+ok   - 503 body: too_many_clients
+ok   - service recovers after the drop
+ok   - engine loop: no late tick, lag max < 200 ms after all the stress
+ok   - no TICK_LATE event
+ok   - fresh data dir: epoch 1
+ok   - after a restart: epoch still 1, seq continues
+ok   - log wiped: epoch changes to 2 and seq starts again
+ok   - 16f: state with the default 4 fans
+ok   - 16f: 4 fans at start
+ok   - 16f: settings, to get the version
+ok   - 16f: PUT fan_count 16 -> 200
+ok   - 16f: version +1, nothing clamped
+ok   - 16f: state after the PUT
+ok   - 16f: state has 16 fans
+ok   - 16f: settings after the PUT
+ok   - 16f: settings say fan_count 16
+ok   - 16f: PUT fan_count 17 -> 200 (clamped)
+ok   - 16f: 17 clamped to 16 and reported
+ok   - 16f: command on fan16 accepted (202 queued)
+ok   - 16f: fan17 does not exist -> 400
+ok   - 16f: health still ok
+ok   - 16f: health ok, engine ticking
+passed=265 failed=0
+cd /mnt/e/projects/POULTRY_FARM_FINAL_UPDATED_VIVADO_2024_1/POULTRY_PROJECT_ORGANIZED_OLD/02_VITIS/daemon/.. && rm -rf poultryd
+== ALL DAEMON SUITES PASS ==

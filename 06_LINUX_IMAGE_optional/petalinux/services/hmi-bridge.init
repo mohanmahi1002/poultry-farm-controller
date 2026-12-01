@@ -1,0 +1,20 @@
+#!/bin/sh
+# HMI bridge is optional until the owner supplies the correct non-console UART.
+BIN=/usr/sbin/hmi_bridge
+CONF=/etc/poultryd/hmi.conf
+PID=/var/run/hmi_bridge.pid
+case "$1" in
+ start)
+  [ -x "$BIN" ] || exit 5
+  [ -r "$CONF" ] || { echo "missing HMI config" >&2; exit 6; }
+  DEVICE=$(sed -n 's/^device=//p' "$CONF" | head -n 1)
+  TOKEN=/etc/poultryd/token_hmi
+  case "$DEVICE" in /dev/ttyPS[1-9]*|/dev/ttyUL[0-9]*) ;; *) echo "HMI device must be an owner-confirmed non-console UART" >&2; exit 6;; esac
+  [ -f "$TOKEN" ] && [ "$(stat -c %a "$TOKEN" 2>/dev/null)" = 600 ] || { echo "HMI token must be mode 600" >&2; exit 6; }
+  [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && exit 0
+  "$BIN" -d "$DEVICE" -k "$TOKEN" >>/var/log/hmi_bridge.log 2>&1 & echo $! >"$PID" ;;
+ stop) [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID" ;;
+ restart) "$0" stop; sleep 1; "$0" start ;;
+ status) [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null && echo running || { echo stopped; exit 3; } ;;
+ *) echo "usage: $0 {start|stop|restart|status}" >&2; exit 2 ;;
+esac

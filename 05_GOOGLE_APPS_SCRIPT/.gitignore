@@ -1,0 +1,10 @@
+# secrets and runtime files -- NEVER commit
+agent.conf
+*.conf
+!agent.conf.example
+*.state
+*.req
+*.out
+*.err
+agent/poultry-agent
+node_modules/
