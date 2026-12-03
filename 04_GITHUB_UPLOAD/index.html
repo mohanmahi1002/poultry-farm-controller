@@ -1,14 +1,140 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
-<meta name="color-scheme" content="light dark"><title>Poultry Controller</title>
-<link rel="stylesheet" href="style.css"></head><body>
-<header><b>🐔 Poultry</b><nav id="nav">
-<a href="#dashboard">Dashboard</a><a href="#fans">Fan settings</a><a href="#setpoints">Setpoints</a>
-<a href="#alarms">Alarms</a><a href="#logs">Logs</a><a href="#pins">Pins</a><a href="#board">Board details</a></nav>
-<div class="clk"><span id="clk"></span><small id="clkiso"></small></div>
-<button id="theme" title="Theme">◐</button><button id="keybtn" title="Access key">🔑</button></header>
-<div id="banner" hidden></div><div id="cmdbar" hidden></div>
-<main id="view"></main>
-<noscript><p class="alert">JavaScript is required to use the poultry controller dashboard.</p></noscript>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'">
+  <title>Poultry Cloud HMI — Farm Controller</title>
+  <link rel="stylesheet" href="style.css?v=20261203e">
+</head>
+<body>
+  <div class="scada-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24">
+            <rect x="2" y="2" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M8 18 L14 8 L20 18 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="14" cy="15" r="2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong id="brandTitle">Poultry Farm Controller</strong>
+          <small id="brandSub" class="mut">MYIR Zynq-7000 · SCADA HMI</small>
+        </div>
+        <button type="button" class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Close Menu">&times;</button>
+      </div>
+
+      <nav class="side-nav" id="tabs">
+        <div class="nav-group">Monitoring</div>
+        <button type="button" class="tab on" data-tab="overview">Farm Overview</button>
+        <button type="button" class="tab" data-tab="monitoring">Live Shed Status</button>
+
+        <div class="nav-group">Shed Controls</div>
+        <button type="button" class="tab" data-tab="climate">Temp &amp; Humidity</button>
+        <button type="button" class="tab" data-tab="fans">Fans (16)</button>
+        <button type="button" class="tab" data-tab="ventilation">Ventilation Timing</button>
+        <button type="button" class="tab" data-tab="cooling_heating">Cooling &amp; Heating</button>
+        <button type="button" class="tab" data-tab="water">Water Management</button>
+        <button type="button" class="tab" data-tab="feeders">Feeding System (9)</button>
+        <button type="button" class="tab" data-tab="lighting">Lighting</button>
+        <button type="button" class="tab" data-tab="power">Power Monitor</button>
+
+        <div class="nav-group">Schedule &amp; Safety</div>
+        <button type="button" class="tab" data-tab="schedule" id="scheduleTabBtn" title="45-Day Farm Schedule (Days 1–45)">Farm Schedule (45d)</button>
+        <button type="button" class="tab" data-tab="alarms">Alarm Management</button>
+        <button type="button" class="tab" data-tab="events">Event History</button>
+
+        <div class="nav-group">Settings &amp; Guide</div>
+        <button type="button" class="tab" data-tab="settings" id="settingsTabBtn">More Settings</button>
+        <button type="button" class="tab" data-tab="diagnostics">Board Diagnostics</button>
+        <button type="button" class="tab" data-tab="help">Help / How to Use</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="mut" id="sideFoot1">SCADA HMI</div>
+        <div class="mut" id="sideFoot2">MYIR MYD-Y7Z020</div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <div class="main-col">
+      <div class="sticky-chrome">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="icon-btn mobile-only" id="menuBtn" aria-label="Open Navigation">&#9776;</button>
+            <div class="topbar-title">
+              <span id="scadaLed" class="led off" aria-hidden="true"></span>
+              <div>
+                <div class="topbar-page" id="pageTitle">Overview</div>
+                <small id="connLabel" class="sub">Connecting to controller…</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <span id="envBadge" class="badge info">LOCAL HMI</span>
+            <span id="simBadge" class="badge sim" hidden>SIMULATED</span>
+            <span id="linkBadge" class="badge warn">OFFLINE</span>
+            <span id="headerClock" class="hdr-clock mono" title="Controller / IST Time">—</span>
+            <button type="button" id="notifBtn" class="hdr-btn" title="Active Alarms">
+              <span>Alarms</span>
+              <span id="notifCount" class="pill-cnt">0</span>
+            </button>
+            <button type="button" id="demoBtn" class="hdr-btn" hidden title="Toggle Cloud Mode vs Offline Demo Mode">Offline Demo</button>
+            <button type="button" id="keyBtn" class="hdr-btn" title="Access Key / Role">Key: —</button>
+            <button type="button" id="themeBtn" class="hdr-btn" title="Toggle Dark/Light Theme">Theme</button>
+          </div>
+        </header>
+
+        <div id="mobileTabStrip" class="mobile-strip" aria-label="Quick Sections"></div>
+
+        <div id="offlineBanner" class="banner offline-banner" hidden>
+          OFFLINE — Controller link disconnected. Board daemon &amp; FPGA autonomous safety continue running independently.
+        </div>
+        <div id="alarmTopBanner" class="banner alarm-top-banner" hidden role="button" tabindex="0" title="Open Alarm Management"></div>
+        <div id="cmdBar" class="banner cmd-banner" hidden></div>
+      </div>
+
+      <div id="simBanner" class="banner sim-banner" hidden>
+        SIMULATED MODE — Simulation readings only (no physical GPIO, relays, sensors, or motors operated)
+      </div>
+
+      <main id="app" class="container"></main>
+      <noscript><div class="container"><div class="card"><b>JavaScript Required:</b> Enable JavaScript to use the Poultry Farm SCADA dashboard.</div></div></noscript>
+
+      <footer class="foot">
+        <span id="footText">MYIR MYD-Y7Z020 Industrial SCADA</span>
+        <span id="clockText" class="mono">—</span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card">
+      <h3 id="confirmTitle">Confirm Action</h3>
+      <p id="confirmBody" class="mut"></p>
+      <div class="row" style="justify-content:flex-end; margin-top:12px">
+        <button type="button" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="pri" id="confirmOkBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+  <div id="aboutModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal-card about-modal-card">
+      <div class="card-hdr" style="margin-bottom:8px">
+        <h3 id="aboutTitle" style="font-size:15px;text-transform:none;letter-spacing:0;color:var(--fg)">About Setting</h3>
+        <button type="button" class="icon-btn" id="aboutCloseX" aria-label="Close About Popup">&times;</button>
+      </div>
+      <div id="aboutBody" class="about-body"></div>
+      <div class="row" style="justify-content:flex-end; margin-top:12px">
+        <button type="button" class="pri" id="aboutOkBtn">Got It</button>
+      </div>
+    </div>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js?v=20261203e"></script>
+</body>
+</html>
