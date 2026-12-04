@@ -90,6 +90,7 @@
         <user_parameter name="CONFIG.PCW_ENET0_ENET0_IO" value="MIO 16 .. 27"/> 
         <user_parameter name="CONFIG.PCW_USB0_USB0_IO" value="MIO 28 .. 39"/> 
         <user_parameter name="CONFIG.PCW_SD0_SD0_IO" value="MIO 40 .. 45"/> 
+        <user_parameter name="CONFIG.PCW_SD1_SD1_IO" value="MIO 10 .. 15"/>
         <user_parameter name="CONFIG.PCW_SD0_GRP_CD_IO" value="MIO 46"/> 
         <user_parameter name="CONFIG.PCW_UART1_UART1_IO" value="MIO 48 .. 49"/> 
         <user_parameter name="CONFIG.PCW_SD0_GRP_WP_IO" value="MIO 47"/> 
@@ -104,6 +105,7 @@
         <user_parameter name="CONFIG.PCW_ENET0_GRP_MDIO_ENABLE" value="1"/> 
         <user_parameter name="CONFIG.PCW_ENET0_RESET_ENABLE" value="0"/> 
         <user_parameter name="CONFIG.PCW_SD0_PERIPHERAL_ENABLE" value="1"/> 
+        <user_parameter name="CONFIG.PCW_SD1_PERIPHERAL_ENABLE" value="1"/>
         <user_parameter name="CONFIG.PCW_SD0_GRP_CD_ENABLE" value="1"/> 
         <user_parameter name="CONFIG.PCW_SD0_GRP_WP_ENABLE" value="1"/> 
         <user_parameter name="CONFIG.PCW_UART1_PERIPHERAL_ENABLE" value="1"/> 

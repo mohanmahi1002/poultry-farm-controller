@@ -18,7 +18,7 @@ const scadaCore = fs.readFileSync(path.join(sharedDir, 'scada_core.js'), 'utf8')
 const adapterLocal = fs.readFileSync(path.join(sharedDir, 'adapter_local.js'), 'utf8');
 const adapterCloud = fs.readFileSync(path.join(sharedDir, 'adapter_cloud.js'), 'utf8');
 
-const ASSET_VER = '20261203e';
+const ASSET_VER = '20261205b';
 
 function buildHtml(isCloud) {
   const cspMeta = isCloud
