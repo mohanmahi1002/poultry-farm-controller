@@ -48,7 +48,7 @@
  * /etc/poultry/agent.conf on the board.
  */
 
-var VERSION = '9.0.0';
+var VERSION = '9.1.0';
 var SETTINGS_MAX_BYTES = 40000;
 var STATUS_CACHE_SECONDS = 10;
 var CLOUD_TZ = 'Asia/Kolkata';
@@ -96,6 +96,7 @@ var TABS = {
   gpio_changes:   { fixed: ['request_id','changed_at','pin','desired','actual','state','by_role','report_at','error'], timeCol: 2, statusCol: 6, dates: [2,8] },
   settings_current: { fixed: ['version','applied_version','updated_at','updated_at_ist','updated_by','settings_json','pending_id'], timeCol: 3, dates: [3] },
   settings_requests: { fixed: ['id','queued_at','queued_at_ist','queued_by','source','version','base_version','settings_json','status','delivered_at','applied_at_board','applied_recv','result','expires_at'], timeCol: 2, statusCol: 9, dates: [2,10,11,12,14] },
+  schedule_45d: { fixed: ['day','updated_at','updated_at_ist','data_json'], timeCol: 2, dates: [2] },
   commands:       { fixed: ['id', 'queued_at', 'queued_by', 'who', 'cmd', 'args', 'status', 'delivered_at',
                             'applied_at_board', 'applied_recv', 'result', 'expires_at', 'source', 'queued_at_ist'],
                     timeCol: 2, statusCol: 7, dates: [2, 8, 9, 10, 12] },
@@ -112,6 +113,9 @@ var ACL = {
   status:    ['viewer', 'operator', 'admin'],
   settings_get: ['viewer','operator','admin'],
   settings_put: ['admin'],
+  schedule_get: ['viewer','operator','admin'],
+  schedule_put: ['admin'],
+  schedule_action: ['admin'],
   command_status: ['viewer','operator','admin'],
   alarms: ['viewer','operator','admin'],
   logs: ['viewer','operator','admin'],
@@ -136,9 +140,11 @@ var READONLY_ACTIONS = { status: 1, recent: 1, gpio_status: 1 };
 var COMMANDS = {
   set_fan_mode: { role: 'operator', args: { channel: {t:'channel'}, value: {t:'enum', values:['AUTO','MANUAL_ON','MANUAL_OFF']}, duration_s:{t:'num',min:1,max:14400}, hold:{t:'bool'} } },
   set_light_mode: { role: 'operator', args: { value:{t:'enum',values:['AUTO','ON','OFF']} } },
+  set_fogger_mode: { role: 'operator', args: { value:{t:'enum',values:['AUTO','ON','OFF']} } },
+  set_rooftop_mode: { role: 'operator', args: { value:{t:'enum',values:['AUTO','ON','OFF']} } },
+  set_heater_mode: { role: 'operator', args: { value:{t:'enum',values:['AUTO','ON','OFF']} } },
   set_feeder: { role:'operator', args:{ channel:{t:'feeder'}, value:{t:'enum',values:['ON','OFF']} } },
-  gen_start: { role:'operator', args:{} }, gen_stop: { role:'operator', args:{} },
-  reset_power: { role:'admin', args:{} },
+  set_gp: { role:'operator', args:{ channel:{t:'gp'}, value:{t:'enum',values:['OFF','ON','MANUAL_ON','MANUAL_OFF','TIMER','SCHEDULE']} } },
   ack_alarm: { role:'operator', args:{ value:{t:'alarm'} } },
   mute_alarm: { role:'operator', args:{ value:{t:'num',min:0,max:1440} } },
   sync_clock: { role:'admin', args:{ value:{t:'num',min:1735689600,max:4102444799} } }
@@ -213,7 +219,13 @@ function authenticate_(key) {
 // ============================================================================
 // Web app entry points
 // ============================================================================
-function doGet() {                      // deliberately tells nothing and takes no key (keys never go in URLs)
+function doGet(e) {                    // bare URL stays healthcheck; ?ui=1 serves staged SCADA Dashboard.html
+  if (e && e.parameter && String(e.parameter.ui) === '1' && typeof HtmlService !== 'undefined') {
+    return HtmlService.createTemplateFromFile('Dashboard')
+      .evaluate()
+      .setTitle('Poultry Cloud HMI — Farm Controller')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   return ContentService.createTextOutput('poultry cloud ' + VERSION + ' ok').setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -247,6 +259,7 @@ var HANDLERS = {
   sync: hSync_, telemetry: hTelemetry_, events: hEvents_, pull: hPull_, applied: hApplied_,
   command: hCommand_, setting: hSetting_, status: hStatus_, recent: hRecent_,
   settings_get: hSettingsGet_, settings_put: hSettingsPut_, command_status: hCommandStatus_,
+  schedule_get: hScheduleGet_, schedule_put: hSchedulePut_, schedule_action: hScheduleAction_,
   alarms: hAlarms_, logs: hLogs_, board: hBoard_,
   gpio_set: hGpioSet_, gpio_status: hGpioStatus_, gpio_poll: hGpioPoll_, gpio_report: hGpioReport_
 };
@@ -469,6 +482,7 @@ function countPending_(sh) {
 
 function hCommand_(req, role) {
   var name = String(req.cmd || ''), spec = COMMANDS[name];
+  if (['gen_start', 'gen_stop', 'reset_power'].indexOf(name) >= 0) return { ok: false, err: 'power_control_removed' };
   if (!spec || !Object.prototype.hasOwnProperty.call(COMMANDS, name)) return { ok: false, err: 'unknown_command' };
   if (ROLE_RANK[role] < ROLE_RANK[spec.role]) return { ok: false, err: 'forbidden' };
   var given = (req.args && typeof req.args === 'object' && !Array.isArray(req.args)) ? req.args : {};
@@ -485,11 +499,12 @@ function hCommand_(req, role) {
     else if (a.t === 'bool') { if (typeof v !== 'boolean') bad = bad || 'arg_' + k; else args[k] = v; }
     else if (a.t === 'enum') { if (typeof v !== 'string' || a.values.indexOf(v) < 0) bad = bad || 'arg_' + k; else args[k] = v; }
     else if (a.t === 'channel') { if (typeof v !== 'string' || !/^fan(?:[1-9]|1[0-6])$/.test(v)) bad = bad || 'arg_' + k; else args[k] = v; }
-    else if (a.t === 'feeder') { if (typeof v !== 'string' || !/^(main_feeder|feed_line[1-4])$/.test(v)) bad = bad || 'arg_' + k; else args[k] = v; }
+    else if (a.t === 'feeder') { if (typeof v !== 'string' || !/^(main_feeder|feed_line[1-5])$/.test(v)) bad = bad || 'arg_' + k; else args[k] = v; }
+    else if (a.t === 'gp') { if (typeof v !== 'string' || !/^gp[1-5]$/.test(v)) bad = bad || 'arg_' + k; else args[k] = v; }
     else if (a.t === 'alarm') { if (typeof v !== 'string' || !/^[A-Za-z0-9_.:-]{1,48}$/.test(v)) bad = bad || 'arg_' + k; else args[k] = v; }
   });
   if (bad) return { ok: false, err: 'bad_' + bad };
-  var required = (name==='set_fan_mode'||name==='set_feeder')?['channel','value'] : (name==='set_light_mode'||name==='ack_alarm'||name==='mute_alarm'||name==='sync_clock'?['value']:[]);
+  var required = (name==='set_fan_mode'||name==='set_feeder'||name==='set_gp')?['channel','value'] : (name==='set_light_mode'||name==='set_fogger_mode'||name==='set_rooftop_mode'||name==='ack_alarm'||name==='mute_alarm'||name==='sync_clock'?['value']:[]);
   for (var ri=0;ri<required.length;ri++) if(given[required[ri]]===undefined) return {ok:false,err:'missing_arg_'+required[ri]};
   var sh = liveSheet_('commands');
   if (countPending_(sh) >= CONFIG.MAX_PENDING) return { ok: false, err: 'queue_full' };
@@ -708,6 +723,7 @@ function hSync_(req) {
   watchDaemon_(req, st, now);
   var acks = applyReports_(req.applied, now);
   var daemonSettingsSaved = saveDaemonSettings_(req, now);
+  schedTickCloud_(now);
   invalidateStatusCache_();
   var pend = pullPending_(now);
   saveState_(st); invalidateStatusCache_();
@@ -805,8 +821,69 @@ function nativeSettingsToContract_(d) {
   out.limits={}; if(d.critical_c!==undefined)out.limits.critical_temp_c=d.critical_c;if(d.sensor_lost_s!==undefined)out.limits.sensor_lost_s=d.sensor_lost_s;if(d.safe_min_c!==undefined)out.limits.safe_min_c=d.safe_min_c;if(d.safe_max_c!==undefined)out.limits.safe_max_c=d.safe_max_c;
   out.manual={}; if(d.manual_default_s!==undefined)out.manual.default_expiry_min=Number(d.manual_default_s)/60;
   if(d.flock_start_date!==undefined)out.flock_start_date=d.flock_start_date;
-  if(d.engine_stop_mode)out.power={engine_stop_mode:d.engine_stop_mode};
-  if(Array.isArray(d.feed_schedule))out.feed={schedule:d.feed_schedule};
+  if(d.fogger_enable!==undefined||d.fogger_on_above_c!==undefined||d.fogger_hyst_c!==undefined||d.fogger_rh_block_enable!==undefined||d.fogger_rh_block_pct!==undefined||d.fogger_pulse_on_s!==undefined||d.fogger_pulse_off_s!==undefined){
+    out.fogger={
+      enable:!!d.fogger_enable,
+      on_above_c:d.fogger_on_above_c!==undefined?Number(d.fogger_on_above_c):4.0,
+      hyst_c:d.fogger_hyst_c!==undefined?Number(d.fogger_hyst_c):1.0,
+      rh_block_enable:d.fogger_rh_block_enable!==undefined?!!d.fogger_rh_block_enable:true,
+      rh_block_pct:d.fogger_rh_block_pct!==undefined?Number(d.fogger_rh_block_pct):80.0,
+      pulse_on_s:d.fogger_pulse_on_s!==undefined?Number(d.fogger_pulse_on_s):20,
+      pulse_off_s:d.fogger_pulse_off_s!==undefined?Number(d.fogger_pulse_off_s):120
+    };
+  }
+  if(d.rooftop_enable!==undefined||d.rooftop_on_above_c!==undefined||d.rooftop_hyst_c!==undefined||d.rooftop_min_on_s!==undefined||d.rooftop_min_off_s!==undefined){
+    out.rooftop={
+      enable:!!d.rooftop_enable,
+      on_above_c:d.rooftop_on_above_c!==undefined?Number(d.rooftop_on_above_c):2.0,
+      hyst_c:d.rooftop_hyst_c!==undefined?Number(d.rooftop_hyst_c):1.0,
+      min_on_s:d.rooftop_min_on_s!==undefined?Number(d.rooftop_min_on_s):30,
+      min_off_s:d.rooftop_min_off_s!==undefined?Number(d.rooftop_min_off_s):30
+    };
+  }
+  if(Array.isArray(d.sensors)){
+    var sDefs=[{id:'sensor1',name:'RS485 1',slave_addr:1,defInst:false},{id:'sensor2',name:'RS485 2',slave_addr:2,defInst:false},{id:'sensor3',name:'RS485 3',slave_addr:3,defInst:false},{id:'sensor4',name:'IIC1',slave_addr:68,defInst:true}];
+    out.sensors=sDefs.map(function(sd,i){
+      var s=null;
+      for(var k=0;k<d.sensors.length;k++) if(d.sensors[k]&&d.sensors[k].id===sd.id){s=d.sensors[k];break;}
+      if(!s) s=d.sensors[i]||{};
+      var inst=(typeof s.installed==='boolean')?s.installed:sd.defInst;
+      return {id:sd.id,name:s.name||sd.name,installed:inst,include_in_avg:inst&&(s.include_in_avg!==false),slave_addr:Number(s.slave_addr)||sd.slave_addr};
+    });
+  }
+  if(Array.isArray(d.feeders)){
+    var fIds=['main_feeder','feed_line1','feed_line2','feed_line3','feed_line4','feed_line5'];
+    out.feeders=fIds.map(function(fid,i){
+      var rf=null;
+      for(var k=0;k<d.feeders.length;k++) if(d.feeders[k]&&d.feeders[k].id===fid){rf=d.feeders[k];break;}
+      if(!rf) rf=d.feeders[i]||{};
+      return {id:fid,installed:rf.installed!==false};
+    });
+  }
+  if(Array.isArray(d.gp)){
+    var gIds=['gp1','gp2','gp3','gp4','gp5'];
+    out.gp=gIds.map(function(gid,i){
+      var rg=null;
+      for(var k=0;k<d.gp.length;k++) if(d.gp[k]&&d.gp[k].id===gid){rg=d.gp[k];break;}
+      if(!rg) rg=d.gp[i]||{};
+      var gm=String(rg.mode||'off').toLowerCase();
+      if(['off','manual','timer','schedule'].indexOf(gm)<0) gm='off';
+      var sched=Array.isArray(rg.schedule)?rg.schedule.slice(0,4).map(function(w){
+        return {on_min:Number(w&&w.on_min)||0,off_min:Number(w&&w.off_min)||0};
+      }):[];
+      return {
+        id:gid,
+        name:String(rg.name||('GP Out '+(i+1))).slice(0,31),
+        note:String(rg.note||'').slice(0,63),
+        mode:gm,
+        manual_on:!!rg.manual_on,
+        timer_on_s:rg.timer_on_s!==undefined&&isFinite(Number(rg.timer_on_s))&&Number(rg.timer_on_s)>=1?Number(rg.timer_on_s):60,
+        timer_off_s:rg.timer_off_s!==undefined&&isFinite(Number(rg.timer_off_s))&&Number(rg.timer_off_s)>=0?Number(rg.timer_off_s):60,
+        timer_repeat:!!rg.timer_repeat,
+        schedule:sched
+      };
+    });
+  }
   if(Array.isArray(d.fans)){
     var fanMap={};
     d.fans.forEach(function(f){ if(f&&Number(f.id)>=1&&Number(f.id)<=16) fanMap[Number(f.id)]=f; });
@@ -839,8 +916,42 @@ function hSettingsGet_() {
 function validateSettingsDoc_(doc) {
   if (!doc || typeof doc!=='object' || Array.isArray(doc)) return 'settings_must_be_object';
   var json=JSON.stringify(doc); if (!json || json.length>SETTINGS_MAX_BYTES) return 'settings_too_large';
-  var allowed={flock_start_date:1,cycle:1,temp:1,humidity:1,pad:1,heater:1,lights:1,feed:1,power:1,limits:1,manual:1,fans:1};
+  var allowed={flock_start_date:1,cycle:1,temp:1,humidity:1,pad:1,fogger:1,rooftop:1,heater:1,lights:1,sensors:1,feeders:1,gp:1,limits:1,manual:1,fans:1};
   var bad=null; Object.keys(doc).forEach(function(k){ if(!allowed[k]) bad='unknown_settings_key:'+k; }); if(bad) return bad;
+  if (doc.fogger!==undefined && (!doc.fogger || typeof doc.fogger!=='object' || Array.isArray(doc.fogger))) return 'fogger_must_be_object';
+  if (doc.rooftop!==undefined && (!doc.rooftop || typeof doc.rooftop!=='object' || Array.isArray(doc.rooftop))) return 'rooftop_must_be_object';
+  if (doc.sensors!==undefined) {
+    if (!Array.isArray(doc.sensors) || doc.sensors.length<1 || doc.sensors.length>4) return 'sensors_must_have_1_to_4_entries';
+    var seenAddr={};
+    doc.sensors.forEach(function(s,i){
+      if(!s || typeof s!=='object' || !/^sensor[1-4]$/.test(String(s.id||'')) || typeof s.installed!=='boolean' || typeof s.include_in_avg!=='boolean') { bad='invalid_sensor_'+(i+1); return; }
+      var sa=Number(s.slave_addr);
+      if(!isFinite(sa) || Math.floor(sa)!==sa || sa<1 || sa>247) { bad='invalid_sensor_slave_addr_'+(i+1); return; }
+      if(seenAddr[sa]) { bad='duplicate_sensor_slave_addr_'+(i+1); return; }
+      seenAddr[sa]=1;
+    });
+    if(bad) return bad;
+  }
+  if (doc.feeders!==undefined) {
+    if (!Array.isArray(doc.feeders) || doc.feeders.length<1 || doc.feeders.length>6) return 'feeders_must_have_1_to_6_entries';
+    var seenFeeder={};
+    doc.feeders.forEach(function(f,i){
+      if(!f || typeof f!=='object' || !/^(main_feeder|feed_line[1-5])$/.test(String(f.id||'')) || typeof f.installed!=='boolean') { bad='invalid_feeder_'+(i+1); return; }
+      if(seenFeeder[f.id]) { bad='duplicate_feeder_'+f.id; return; }
+      seenFeeder[f.id]=1;
+    });
+    if(bad) return bad;
+  }
+  if (doc.gp!==undefined) {
+    if (!Array.isArray(doc.gp) || doc.gp.length<1 || doc.gp.length>5) return 'gp_must_have_1_to_5_entries';
+    var seenGp={};
+    doc.gp.forEach(function(g,i){
+      if(!g || typeof g!=='object' || !/^gp[1-5]$/.test(String(g.id||'')) || ['off','manual','timer','schedule'].indexOf(String(g.mode||''))<0) { bad='invalid_gp_'+(i+1); return; }
+      if(seenGp[g.id]) { bad='duplicate_gp_'+g.id; return; }
+      seenGp[g.id]=1;
+    });
+    if(bad) return bad;
+  }
   if (doc.fans!==undefined) {
     if (!Array.isArray(doc.fans) || doc.fans.length!==16) return 'fans_must_have_16_entries';
     doc.fans.forEach(function(f,i){ if(!f || typeof f!=='object' || Number(f.id)!==i+1 || typeof f.installed!=='boolean' || ['CYCLE','TEMP'].indexOf(f.role)<0 || ['AUTO','MANUAL_ON','MANUAL_OFF'].indexOf(f.mode)<0) bad='invalid_fan_'+(i+1); });
@@ -1109,11 +1220,10 @@ function classify_(kind, ev) {
     return (lvl.indexOf('CRIT') === 0 || lvl === '1') ? 'C' : 'W';
   }
   if (kind === 'power') {
-    var to = String(ev.to || ev.state || '').toUpperCase();
+    var to = (type + ' ' + String(ev.to || ev.state || '')).toUpperCase();
     var fault = ev.fault !== undefined && String(ev.fault).toUpperCase() !== 'NONE' && String(ev.fault) !== '0';
-    if (fault || /LOCKOUT|FAULT/.test(to)) return 'C';
-    if (/GEN_START/.test(to)) return 'C';                 // grid failed, generator starting
-    if (/ON_GEN|(^|_)GRID$/.test(to)) return 'W';         // running on generator / back on grid
+    if (fault || /LOCKOUT|FAULT|BOTH_LOST|MAIN_EB_LOST/.test(to)) return 'C';
+    if (/POWER_|ON_GEN|(^|_)GRID$|EB$|GEN_/.test(to)) return 'W';
     return null;
   }
   if (kind === 'feed') {
@@ -1340,7 +1450,7 @@ function newKey_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(
 function setup() {
   try { ss_().setSpreadsheetTimeZone(CLOUD_TZ); } catch (e) { console.error('timezone setup: '+e); }
   TAB_ORDER.forEach(function (t) { liveSheet_(t); });
-  liveSheet_('device_state'); liveSheet_('board_details'); liveSheet_('gpio_pins'); liveSheet_('gpio_changes'); settingsCurrentSheet_(); liveSheet_('settings_requests');
+  liveSheet_('device_state'); liveSheet_('board_details'); liveSheet_('gpio_pins'); liveSheet_('gpio_changes'); settingsCurrentSheet_(); liveSheet_('settings_requests'); liveSheet_('schedule_45d');
   var p = props_(), keys = {}, first = false;
   ['viewer', 'operator', 'admin', 'device'].forEach(function (r) {
     if (!p.getProperty('KEYHASH_' + r.toUpperCase())) {
@@ -1374,4 +1484,631 @@ function installTriggers() {
 function testMail() {
   var m = loadMail_(), ok = sendMail_(m, 'test', 'Test mail from the poultry cloud script.', true, Date.now());
   saveMail_(m); Logger.log(ok ? 'sent' : 'NOT sent (no recipients, or budget used)');
+}
+
+// ============================================================================
+// 45-Day Poultry Growth Schedule (Cloud Admin Managed + Settings Queue Sync)
+// ============================================================================
+var SCHED_DAYS_ = 45;
+var SCHED_TZ_MIN_ = 330; // Asia/Kolkata +05:30
+
+function schedParseDtLocal_(s) {
+  if (s === undefined || s === null) return null;
+  var str = String(s).trim();
+  if (!str) return 0;
+  var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(str);
+  if (!m) return null;
+  var y = +m[1], mo = +m[2], da = +m[3], hh = +m[4], mm = +m[5];
+  if (y < 1970 || y > 2099 || mo < 1 || mo > 12 || da < 1 || da > 31 || hh > 23 || mm > 59) return null;
+  var dt = new Date(Date.UTC(y, mo - 1, da, hh, mm));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return null;
+  return Math.floor(dt.getTime() / 1000) - SCHED_TZ_MIN_ * 60;
+}
+
+function schedFmtDtLocal_(epochSec) {
+  if (!epochSec || epochSec <= 0) return '';
+  var d = new Date((Number(epochSec) + SCHED_TZ_MIN_ * 60) * 1000);
+  var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + 'T' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+}
+
+function schedDefaultDay_(dayNum) {
+  var fans = [];
+  for (var i = 0; i < 16; i++) {
+    fans.push({ id: i + 1, installed: i < 4, role: 'TEMP', mode: 'AUTO', group: 0, offset_c: 0 });
+  }
+  return {
+    day: dayNum,
+    label: 'Day ' + dayNum,
+    production_phase: dayNum <= 14 ? 'brooding' : (dayNum <= 28 ? 'growing' : 'finisher'),
+    target_c: 25.0,
+    critical_c: 38.0,
+    critical_hyst_c: 2.0,
+    temp_step_c: 1.0,
+    temp_hyst_c: 0.5,
+    temp_min_on_s: 30,
+    temp_min_off_s: 30,
+    temp_start_delay_s: 10,
+    temp_rotate: true,
+    temp_rotate_s: 0,
+    use_age_curve: false,
+    fan_count: 4,
+    fan_mode: 'temp',
+    cycle_on_s: 60,
+    cycle_off_s: 240,
+    cycle_stagger_s: 5,
+    cycle_hot_above_c: 3.0,
+    cycle_hot_hyst_c: 1.0,
+    cycle_hot_fans: 0,
+    fans: fans,
+    rh_enable: false,
+    rh_high_pct: 70.0,
+    rh_hyst_pct: 5.0,
+    rh_target_shift_c: 2.0,
+    pad_rh_block_enable: false,
+    pad_rh_block_pct: 85.0,
+    pad_dry_enable: false,
+    pad_dry_rh_on_pct: 40.0,
+    pad_dry_rh_off_pct: 50.0,
+    pad_enable: false,
+    pad_hot_enable: true,
+    pad_hot_above_c: 3.0,
+    pad_hot_hyst_c: 1.0,
+    pad_abs_temp_enable: false,
+    pad_temp_limit_c: 32.0,
+    pad_min_fans: 1,
+    pad_airflow_delay_s: 5,
+    pad_dry_min_temp_c: 20.0,
+    pad_pulse_on_s: 0,
+    pad_pulse_off_s: 0,
+    sump_debounce_s: 3,
+    heater_enable: false,
+    heater_on_below_c: 5.0,
+    heater_off_below_c: 2.0,
+    heater_min_on_s: 10,
+    heater_min_off_s: 10,
+    heater_max_on_s: 0,
+    heater_max_fans: 1,
+    fogger_enable: false,
+    fogger_on_above_c: 4.0,
+    fogger_hyst_c: 1.0,
+    fogger_rh_block_enable: true,
+    fogger_rh_block_pct: 80.0,
+    fogger_pulse_on_s: 20,
+    fogger_pulse_off_s: 120,
+    rooftop_enable: false,
+    rooftop_on_above_c: 2.0,
+    rooftop_hyst_c: 1.0,
+    rooftop_min_on_s: 30,
+    rooftop_min_off_s: 30,
+    lights: [],
+    ff_enable: true,
+    ff_window_s: 600,
+    ff_rise_c: 0.5,
+    fb_on_s: 180,
+    fb_off_s: 120,
+    safe_min_c: 5.0,
+    safe_max_c: 45.0,
+    sensor_lost_s: 60,
+    sensor_recover_s: 10,
+    sample_interval_s: 60,
+    manual_default_s: 14400,
+    manual_max_s: 14400,
+    alarm_banner: true,
+    alarm_sound: true,
+    alarm_auto_show: false
+  };
+}
+
+function schedNormalizeDay_(raw, base, dayNum) {
+  var d = JSON.parse(JSON.stringify(base || schedDefaultDay_(dayNum)));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { err: 'invalid_day_' + dayNum };
+  d.day = dayNum;
+  if (raw.label !== undefined) d.label = String(raw.label || ('Day ' + dayNum)).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 47);
+  if (raw.production_phase !== undefined) {
+    var ph = String(raw.production_phase);
+    if (['brooding','growing','finisher','layer','breeder'].indexOf(ph) < 0) return { err: 'invalid_phase_day_' + dayNum };
+    d.production_phase = ph;
+  }
+  var numFields = [
+    ['target_c', 10, 45], ['critical_c', 15, 60], ['critical_hyst_c', 0, 10], ['temp_step_c', 0.1, 10], ['temp_hyst_c', 0, 10],
+    ['temp_min_on_s', 0, 3600], ['temp_min_off_s', 0, 3600], ['temp_start_delay_s', 0, 3600], ['temp_rotate_s', 0, 604800],
+    ['fan_count', 1, 16], ['cycle_on_s', 1, 86400], ['cycle_off_s', 1, 86400], ['cycle_stagger_s', 0, 600],
+    ['cycle_hot_above_c', 0, 30], ['cycle_hot_hyst_c', 0, 10], ['cycle_hot_fans', 0, 16],
+    ['rh_high_pct', 0, 100], ['rh_hyst_pct', 0, 50], ['rh_target_shift_c', 0, 10],
+    ['pad_rh_block_pct', 0, 100], ['pad_dry_rh_on_pct', 0, 100], ['pad_dry_rh_off_pct', 0, 100],
+    ['pad_hot_above_c', 0, 30], ['pad_hot_hyst_c', 0, 10], ['pad_temp_limit_c', 0, 60],
+    ['pad_min_fans', 0, 16], ['pad_airflow_delay_s', 0, 3600], ['pad_dry_min_temp_c', 0, 50],
+    ['pad_pulse_on_s', 0, 86400], ['pad_pulse_off_s', 0, 86400], ['sump_debounce_s', 0, 300],
+    ['heater_on_below_c', 0.5, 30], ['heater_off_below_c', 0, 29.5], ['heater_min_on_s', 0, 3600],
+    ['heater_min_off_s', 0, 3600], ['heater_max_on_s', 0, 86400], ['heater_max_fans', 0, 16],
+    ['fogger_on_above_c', 0, 30], ['fogger_hyst_c', 0, 10], ['fogger_rh_block_pct', 0, 100],
+    ['fogger_pulse_on_s', 0, 86400], ['fogger_pulse_off_s', 0, 86400],
+    ['rooftop_on_above_c', 0, 30], ['rooftop_hyst_c', 0, 10], ['rooftop_min_on_s', 0, 3600], ['rooftop_min_off_s', 0, 3600],
+    ['ff_window_s', 10, 7200], ['ff_rise_c', 0.1, 20], ['fb_on_s', 1, 3600], ['fb_off_s', 1, 3600],
+    ['safe_min_c', -10, 40], ['safe_max_c', 15, 70], ['sensor_lost_s', 5, 3600], ['sensor_recover_s', 1, 600],
+    ['sample_interval_s', 5, 3600], ['manual_default_s', 60, 604800], ['manual_max_s', 60, 604800]
+  ];
+  for (var i = 0; i < numFields.length; i++) {
+    var k = numFields[i][0], mn = numFields[i][1], mx = numFields[i][2];
+    if (raw[k] !== undefined) {
+      var v = Number(raw[k]);
+      if (!isFinite(v) || v < mn || v > mx) return { err: 'out_of_range:' + k + ':day_' + dayNum };
+      d[k] = v;
+    }
+  }
+  ['temp_rotate','use_age_curve','rh_enable','pad_rh_block_enable','pad_dry_enable','pad_enable','pad_hot_enable',
+   'pad_abs_temp_enable','heater_enable','fogger_enable','fogger_rh_block_enable','rooftop_enable','ff_enable',
+   'alarm_banner','alarm_sound','alarm_auto_show'].forEach(function (bk) {
+    if (raw[bk] !== undefined) d[bk] = !!raw[bk];
+  });
+  if (raw.fan_mode !== undefined) {
+    var fm = String(raw.fan_mode);
+    if (['temp','cycle','hybrid'].indexOf(fm) < 0) return { err: 'invalid_fan_mode_day_' + dayNum };
+    d.fan_mode = fm;
+  }
+  if (raw.fans !== undefined) {
+    if (!Array.isArray(raw.fans)) return { err: 'invalid_fans_day_' + dayNum };
+    d.fans = [];
+    for (var fi = 0; fi < 16; fi++) {
+      var rf = raw.fans[fi] || { id: fi + 1, installed: fi < d.fan_count, role: 'TEMP', mode: 'AUTO', group: 0, offset_c: 0 };
+      var fmode = String(rf.mode || 'AUTO');
+      if (['AUTO','MANUAL_ON','MANUAL_OFF'].indexOf(fmode) < 0) fmode = 'AUTO';
+      var frole = String(rf.role || 'TEMP') === 'CYCLE' ? 'CYCLE' : 'TEMP';
+      d.fans.push({
+        id: fi + 1,
+        installed: !!rf.installed,
+        role: frole,
+        mode: fmode,
+        group: Math.max(0, Math.min(4, Math.floor(Number(rf.group) || 0))),
+        offset_c: Math.max(-5, Math.min(5, Number(rf.offset_c) || 0))
+      });
+    }
+  }
+  if (raw.lights !== undefined) {
+    if (!Array.isArray(raw.lights)) return { err: 'invalid_lights_day_' + dayNum };
+    d.lights = raw.lights.slice(0, 4).map(function (w) {
+      return {
+        on_min: Math.max(0, Math.min(1439, Math.floor(Number(w && w.on_min) || 0))),
+        off_min: Math.max(0, Math.min(1439, Math.floor(Number(w && w.off_min) || 0)))
+      };
+    });
+  }
+  if (d.critical_c <= d.target_c) return { err: 'critical_must_exceed_target_day_' + dayNum };
+  if (d.heater_off_below_c >= d.heater_on_below_c) return { err: 'heater_off_must_be_lt_on_day_' + dayNum };
+  if (d.safe_max_c <= d.safe_min_c) return { err: 'safe_max_must_exceed_min_day_' + dayNum };
+  return { day: d };
+}
+
+function schedDefaultMeta_() {
+  return {
+    version: 1,
+    configured: false,
+    mode: 'auto',
+    status: 'NOT_STARTED',
+    auto_armed: false,
+    placement_datetime: '',
+    placement_epoch: 0,
+    manual_start_day: 1,
+    start_epoch: 0,
+    anchor_day: 1,
+    anchor_epoch: 0,
+    paused_at: 0,
+    paused_accum_s: 0,
+    active_day: 0,
+    last_applied_day: 0,
+    last_applied_ts: 0,
+    last_saved_ts: 0,
+    next_event_seq: 1,
+    events: []
+  };
+}
+
+function schedLoad_() {
+  var sh = liveSheet_('schedule_45d');
+  var meta = schedDefaultMeta_(), days = [];
+  for (var i = 1; i <= SCHED_DAYS_; i++) days.push(schedDefaultDay_(i));
+  if (!sh || sh.getLastRow() < 2) return { meta: meta, days: days };
+  var n = Math.min(sh.getLastRow() - 1, 46);
+  var vals = sh.getRange(2, 1, n, 4).getValues();
+  for (var r = 0; r < vals.length; r++) {
+    var dk = Number(vals[r][0]), js = String(vals[r][3] || '');
+    if (!js) continue;
+    try {
+      var obj = JSON.parse(js);
+      if (dk === 0 && obj && typeof obj === 'object') {
+        for (var k in meta) if (k in obj) meta[k] = obj[k];
+      } else if (dk >= 1 && dk <= SCHED_DAYS_ && obj && typeof obj === 'object') {
+        obj.day = dk;
+        days[dk - 1] = obj;
+      }
+    } catch (e) {}
+  }
+  return { meta: meta, days: days };
+}
+
+function schedSave_(meta, days, nowMs) {
+  var sh = liveSheet_('schedule_45d');
+  var dt = new Date(nowMs), ist = fmt_(nowMs, 'dd-MM-yyyy hh:mm:ss a');
+  var rows = [[0, dt, ist, JSON.stringify(meta)]];
+  for (var i = 0; i < SCHED_DAYS_; i++) {
+    rows.push([i + 1, dt, ist, JSON.stringify(days[i])]);
+  }
+  sh.getRange(2, 1, rows.length, 4).setValues(rows);
+}
+
+function schedAddEvent_(meta, nowSec, dayNum, code, actor, text) {
+  if (!Array.isArray(meta.events)) meta.events = [];
+  meta.events.push({
+    seq: meta.next_event_seq++,
+    ts: nowSec,
+    day: Number(dayNum || 0),
+    code: String(code || 'SCHED'),
+    actor: String(actor || 'CLOUD_ADMIN'),
+    text: String(text || '').slice(0, 160)
+  });
+  if (meta.events.length > 40) meta.events = meta.events.slice(-40);
+}
+
+function schedComputeRuntime_(meta, nowSec) {
+  var calcDay = 0, secNext = null, shouldComplete = false, shouldStartAuto = false;
+  if (meta.auto_armed && meta.placement_epoch > 0) {
+    if (nowSec < meta.placement_epoch) {
+      calcDay = 0;
+      secNext = Math.max(0, meta.placement_epoch - nowSec);
+    } else {
+      shouldStartAuto = true;
+      calcDay = 1 + Math.floor((nowSec - meta.placement_epoch) / 86400);
+      if (calcDay > SCHED_DAYS_) { calcDay = SCHED_DAYS_; shouldComplete = true; secNext = null; }
+      else secNext = Math.max(0, meta.placement_epoch + calcDay * 86400 - nowSec);
+    }
+  } else if (meta.status === 'RUNNING' && meta.anchor_epoch > 0) {
+    var effElapsed = Math.max(0, (nowSec - meta.anchor_epoch) - (meta.paused_accum_s || 0));
+    var anchorDay = meta.anchor_day >= 1 ? meta.anchor_day : 1;
+    calcDay = anchorDay + Math.floor(effElapsed / 86400);
+    if (calcDay > SCHED_DAYS_) { calcDay = SCHED_DAYS_; shouldComplete = true; secNext = null; }
+    else {
+      var nextAt = meta.anchor_epoch + (meta.paused_accum_s || 0) + (calcDay - anchorDay + 1) * 86400;
+      secNext = Math.max(0, nextAt - nowSec);
+    }
+  } else if (meta.status === 'PAUSED') {
+    calcDay = meta.active_day || 0;
+    secNext = null;
+  }
+  return { calc_day: calcDay, seconds_until_next_day: secNext, should_complete: shouldComplete, should_start_auto: shouldStartAuto };
+}
+
+function schedApplyDayToCloud_(d, role, nowMs) {
+  if (!d) return false;
+  var cur = readSettingsCurrent_();
+  var doc = cur.settings && typeof cur.settings === 'object' ? JSON.parse(JSON.stringify(cur.settings)) : {};
+  doc.temp = Object.assign({}, doc.temp || {}, {
+    target_c: d.target_c,
+    step_c: d.temp_step_c,
+    hysteresis_c: d.temp_hyst_c,
+    min_on_s: d.temp_min_on_s,
+    min_off_s: d.temp_min_off_s,
+    start_delay_s: d.temp_start_delay_s,
+    rotate: !!d.temp_rotate,
+    rh_influence: { on: !!d.rh_enable, above_pct: d.rh_high_pct, shift_c: d.rh_target_shift_c }
+  });
+  doc.cycle = {
+    x_on_min: Math.max(1, Math.round(Number(d.cycle_on_s || 60) / 60)),
+    y_off_min: Math.max(1, Math.round(Number(d.cycle_off_s || 240) / 60)),
+    stagger_s: Number(d.cycle_stagger_s || 5),
+    hot_override_above_c: Number(d.cycle_hot_above_c || 3)
+  };
+  doc.humidity = {
+    pad_rh_block: d.pad_rh_block_enable ? Number(d.pad_rh_block_pct) : 100,
+    rh_low_limit: d.pad_dry_enable ? Number(d.pad_dry_rh_on_pct) : 0
+  };
+  doc.pad = {
+    temp_limit_c: d.pad_abs_temp_enable ? Number(d.pad_temp_limit_c) : 50,
+    min_temp_c: Number(d.pad_dry_min_temp_c || 20),
+    delay_min: Math.round(Number(d.pad_airflow_delay_s || 0) / 60),
+    pulse_on_min: Math.round(Number(d.pad_pulse_on_s || 0) / 60),
+    pulse_off_min: Math.round(Number(d.pad_pulse_off_s || 0) / 60)
+  };
+  doc.fogger = {
+    enable: !!d.fogger_enable, on_above_c: d.fogger_on_above_c, hyst_c: d.fogger_hyst_c,
+    rh_block_enable: !!d.fogger_rh_block_enable, rh_block_pct: d.fogger_rh_block_pct,
+    pulse_on_s: d.fogger_pulse_on_s, pulse_off_s: d.fogger_pulse_off_s
+  };
+  doc.rooftop = {
+    enable: !!d.rooftop_enable, on_above_c: d.rooftop_on_above_c, hyst_c: d.rooftop_hyst_c,
+    min_on_s: d.rooftop_min_on_s, min_off_s: d.rooftop_min_off_s
+  };
+  doc.heater = {
+    enable: !!d.heater_enable, on_offset_c: d.heater_on_below_c, off_offset_c: d.heater_off_below_c,
+    min_on_s: d.heater_min_on_s, min_off_s: d.heater_min_off_s, max_on_s: d.heater_max_on_s
+  };
+  doc.lights = {
+    program: (d.lights || []).slice(0, 4).map(function (w) {
+      return { from_day: 0, on_h: Number((w.on_min / 60).toFixed(4)), off_h: Number((w.off_min / 60).toFixed(4)) };
+    })
+  };
+  doc.limits = Object.assign({}, doc.limits || {}, {
+    critical_temp_c: d.critical_c, safe_min_c: d.safe_min_c, safe_max_c: d.safe_max_c, sensor_lost_s: d.sensor_lost_s
+  });
+  doc.fans = (d.fans || []).slice(0, 16);
+  var nextVer = Math.max(Number(cur.version || 0), 0) + 1;
+  var reqId = 'V' + nextVer;
+  var exp = nowMs + CONFIG.SETTING_TTL_S * 1000;
+  var jsonDoc = JSON.stringify(doc);
+  if (cur.version >= 1) {
+    appendObjs_(liveSheet_('settings_requests'), TABS.settings_requests, [{
+      id: reqId, queued_at: new Date(nowMs), queued_at_ist: fmt_(nowMs, 'dd-MM-yyyy hh:mm:ss a'),
+      queued_by: role || 'admin', source: 'schedule_45d', version: nextVer, base_version: cur.version,
+      settings_json: jsonDoc, status: 'queued', delivered_at: '', applied_at_board: '', applied_recv: '', result: '', expires_at: new Date(exp)
+    }]);
+    appendObjs_(liveSheet_('config_changes'), TABS.config_changes, [{
+      id: reqId, requested_at: new Date(nowMs), requested_by: role || 'admin', who: 'schedule_45d:Day ' + d.day,
+      key: 'schedule_45d_day_' + d.day, value: 'v' + nextVer, status: 'queued', delivered_at: '', applied_at_board: '',
+      applied_recv: '', result: '', expires_at: new Date(exp), source: 'schedule_45d', requested_at_ist: fmt_(nowMs, 'dd-MM-yyyy hh:mm:ss a')
+    }]);
+  }
+  settingsCurrentSheet_().getRange(2, 1, 1, 7).setValues([[
+    nextVer, cur.applied_version || 0, new Date(nowMs), fmt_(nowMs, 'dd-MM-yyyy hh:mm:ss a'),
+    'schedule_45d', jsonDoc, cur.version >= 1 ? reqId : ''
+  ]]);
+  invalidateStatusCache_();
+  return true;
+}
+
+function schedTickCloud_(nowMs, cached) {
+  var st = cached || schedLoad_();
+  var meta = st.meta, days = st.days, nowSec = Math.floor(nowMs / 1000);
+  var rt = schedComputeRuntime_(meta, nowSec), dirty = false;
+  if (rt.should_start_auto) {
+    meta.status = rt.should_complete ? 'COMPLETED' : 'RUNNING';
+    meta.auto_armed = false;
+    meta.start_epoch = meta.placement_epoch;
+    meta.anchor_day = 1;
+    meta.anchor_epoch = meta.placement_epoch;
+    meta.paused_at = 0;
+    meta.paused_accum_s = 0;
+    meta.active_day = rt.calc_day;
+    schedAddEvent_(meta, nowSec, rt.calc_day, 'SCHED_STARTED_AUTO', 'CLOUD_TIMER', 'Placement time reached — auto-started Day ' + rt.calc_day);
+    schedApplyDayToCloud_(days[rt.calc_day - 1], 'admin', nowMs);
+    meta.last_applied_day = rt.calc_day;
+    meta.last_applied_ts = nowSec;
+    if (rt.should_complete) schedAddEvent_(meta, nowSec, SCHED_DAYS_, 'SCHED_COMPLETED', 'CLOUD_TIMER', '45-day schedule completed');
+    dirty = true;
+  } else if (meta.status === 'RUNNING') {
+    if (rt.should_complete) {
+      if (meta.last_applied_day !== SCHED_DAYS_) {
+        schedApplyDayToCloud_(days[SCHED_DAYS_ - 1], 'admin', nowMs);
+        meta.last_applied_day = SCHED_DAYS_;
+        meta.last_applied_ts = nowSec;
+      }
+      meta.status = 'COMPLETED';
+      meta.active_day = SCHED_DAYS_;
+      schedAddEvent_(meta, nowSec, SCHED_DAYS_, 'SCHED_COMPLETED', 'CLOUD_TIMER', '45-day schedule completed');
+      dirty = true;
+    } else if (rt.calc_day >= 1 && rt.calc_day <= SCHED_DAYS_ && (rt.calc_day !== meta.active_day || meta.last_applied_day !== rt.calc_day)) {
+      if (rt.calc_day !== meta.active_day) {
+        schedAddEvent_(meta, nowSec, rt.calc_day, 'SCHED_DAY_AUTO_ADVANCE', 'CLOUD_TIMER',
+          'Auto-advanced to Day ' + rt.calc_day + ' (' + days[rt.calc_day - 1].production_phase + ', ' + days[rt.calc_day - 1].target_c + ' C)');
+      }
+      meta.active_day = rt.calc_day;
+      schedApplyDayToCloud_(days[rt.calc_day - 1], 'admin', nowMs);
+      meta.last_applied_day = rt.calc_day;
+      meta.last_applied_ts = nowSec;
+      dirty = true;
+    }
+  }
+  if (dirty) schedSave_(meta, days, nowMs);
+  return { meta: meta, days: days, rt: schedComputeRuntime_(meta, nowSec) };
+}
+
+function schedBuildReply_(st, includeDays, nowSec) {
+  var meta = st.meta, days = st.days;
+  var rt = schedComputeRuntime_(meta, nowSec);
+  var ad = meta.active_day >= 1 && meta.active_day <= SCHED_DAYS_ ? days[meta.active_day - 1] : null;
+  var ndNum = meta.active_day >= 1 && meta.active_day < SCHED_DAYS_ ? meta.active_day + 1 : (meta.active_day === 0 ? 1 : 0);
+  var nd = ndNum ? days[ndNum - 1] : null;
+  var pct = meta.status === 'COMPLETED' ? 100 : (meta.active_day >= 1 ? Number(((meta.active_day * 100) / SCHED_DAYS_).toFixed(1)) : 0);
+  var cur = readSettingsCurrent_().settings || {};
+  var ovrItems = [];
+  if (ad && meta.status !== 'NOT_STARTED' && cur.temp && Number(cur.temp.target_c) !== Number(ad.target_c)) {
+    ovrItems.push({ layer: 'settings', field: 'target_c', label: 'Target Temp', planned: ad.target_c + ' C', actual: cur.temp.target_c + ' C' });
+  }
+  var out = {
+    ok: true,
+    origin: 'cloud_sheet',
+    version: Number(meta.version || 1),
+    configured: !!meta.configured,
+    mode: meta.mode || 'auto',
+    status: meta.status || 'NOT_STARTED',
+    auto_armed: !!meta.auto_armed,
+    placement_datetime: meta.placement_datetime || '',
+    placement_epoch: Number(meta.placement_epoch || 0),
+    manual_start_day: Number(meta.manual_start_day || 1),
+    start_epoch: Number(meta.start_epoch || 0),
+    start_datetime: meta.start_epoch > 0 ? schedFmtDtLocal_(meta.start_epoch) : (meta.placement_datetime || ''),
+    anchor_day: Number(meta.anchor_day || 1),
+    anchor_epoch: Number(meta.anchor_epoch || 0),
+    paused_at: Number(meta.paused_at || 0),
+    paused_accum_s: Number(meta.paused_accum_s || 0),
+    current_day: Number(meta.active_day || 0),
+    total_days: SCHED_DAYS_,
+    last_applied_day: Number(meta.last_applied_day || 0),
+    last_applied_ts: Number(meta.last_applied_ts || 0),
+    last_saved_ts: Number(meta.last_saved_ts || 0),
+    board_now: nowSec,
+    tz_offset_min: SCHED_TZ_MIN_,
+    seconds_until_next_day: rt.seconds_until_next_day,
+    progress_pct: pct,
+    active_profile: ad ? {
+      day: ad.day, label: ad.label, production_phase: ad.production_phase, target_c: ad.target_c,
+      critical_c: ad.critical_c, fan_count: ad.fan_count, fan_mode: ad.fan_mode, pad_enable: ad.pad_enable,
+      fogger_enable: ad.fogger_enable, rooftop_enable: ad.rooftop_enable, heater_enable: ad.heater_enable,
+      rh_enable: ad.rh_enable, light_count: (ad.lights || []).length
+    } : null,
+    next_day_preview: nd ? {
+      day: nd.day, label: nd.label, production_phase: nd.production_phase, target_c: nd.target_c,
+      critical_c: nd.critical_c, fan_count: nd.fan_count, fan_mode: nd.fan_mode, cycle_on_s: nd.cycle_on_s,
+      cycle_off_s: nd.cycle_off_s, rh_enable: nd.rh_enable, rh_high_pct: nd.rh_high_pct,
+      pad_enable: nd.pad_enable, fogger_enable: nd.fogger_enable, rooftop_enable: nd.rooftop_enable,
+      heater_enable: nd.heater_enable, light_count: (nd.lights || []).length
+    } : null,
+    overrides: { active: ovrItems.length > 0, count: ovrItems.length, items: ovrItems },
+    events: (meta.events || []).slice().reverse()
+  };
+  if (includeDays) out.days = days;
+  return out;
+}
+
+function hScheduleGet_(req) {
+  var nowMs = Date.now(), nowSec = Math.floor(nowMs / 1000);
+  var st = schedTickCloud_(nowMs);
+  return schedBuildReply_(st, req && req.include_days !== false, nowSec);
+}
+
+function hSchedulePut_(req, role) {
+  var nowMs = Date.now(), nowSec = Math.floor(nowMs / 1000);
+  var st = schedLoad_(), meta = st.meta, days = st.days;
+  if (req.base_version !== undefined && Number(req.base_version) !== Number(meta.version)) {
+    return { ok: false, error: 'version_conflict', version: meta.version };
+  }
+  if (meta.configured && !req.confirm_overwrite) {
+    return { ok: false, error: 'confirm_required' };
+  }
+  if (req.mode !== undefined) {
+    if (req.mode !== 'auto' && req.mode !== 'manual') return { ok: false, error: 'invalid_mode' };
+    meta.mode = req.mode;
+  }
+  if (req.placement_datetime !== undefined) {
+    var pe = schedParseDtLocal_(req.placement_datetime);
+    if (pe === null) return { ok: false, error: 'invalid_datetime' };
+    meta.placement_datetime = String(req.placement_datetime || '').trim();
+    meta.placement_epoch = pe;
+  }
+  if (req.manual_start_day !== undefined) {
+    var msd = Math.floor(Number(req.manual_start_day));
+    if (!isFinite(msd) || msd < 1 || msd > SCHED_DAYS_) return { ok: false, error: 'invalid_day' };
+    meta.manual_start_day = msd;
+  }
+  if (!Array.isArray(req.days) || req.days.length !== SCHED_DAYS_) return { ok: false, error: 'days_must_be_45' };
+  var nextDays = [];
+  for (var i = 0; i < SCHED_DAYS_; i++) {
+    var nr = schedNormalizeDay_(req.days[i], days[i], i + 1);
+    if (nr.err) return { ok: false, error: nr.err };
+    nextDays.push(nr.day);
+  }
+  days = nextDays;
+  meta.configured = true;
+  meta.version = Number(meta.version || 1) + 1;
+  meta.last_saved_ts = nowSec;
+  schedAddEvent_(meta, nowSec, meta.active_day || 0, 'SCHED_SAVED', 'CLOUD_ADMIN:' + role, 'Saved 45-Day Farm Schedule in Cloud Admin');
+  schedSave_(meta, days, nowMs);
+  return schedBuildReply_({ meta: meta, days: days }, false, nowSec);
+}
+
+function hScheduleAction_(req, role) {
+  var op = String(req.op || '');
+  var nowMs = Date.now(), nowSec = Math.floor(nowMs / 1000);
+  var st = schedLoad_(), meta = st.meta, days = st.days;
+  if (op === 'start') {
+    if ((meta.status === 'RUNNING' || meta.status === 'PAUSED') && !req.confirm) return { ok: false, error: 'confirm_required' };
+    var mode = req.mode || meta.mode || 'auto';
+    if (mode !== 'auto' && mode !== 'manual') return { ok: false, error: 'invalid_mode' };
+    var pDt = req.placement_datetime !== undefined ? String(req.placement_datetime || '').trim() : meta.placement_datetime;
+    var pEp = req.placement_datetime !== undefined ? schedParseDtLocal_(pDt) : meta.placement_epoch;
+    if (pEp === null) return { ok: false, error: 'invalid_datetime' };
+    var sDay = req.start_day !== undefined ? Math.floor(Number(req.start_day)) : meta.manual_start_day;
+    if (!isFinite(sDay) || sDay < 1 || sDay > SCHED_DAYS_) return { ok: false, error: 'invalid_day' };
+    if (mode === 'auto' && !(pEp > 0)) return { ok: false, error: 'placement_required' };
+    meta.mode = mode;
+    meta.placement_datetime = pDt;
+    meta.placement_epoch = pEp;
+    meta.manual_start_day = sDay;
+    meta.paused_at = 0;
+    meta.paused_accum_s = 0;
+    meta.configured = true;
+    if (mode === 'auto') {
+      if (nowSec < pEp) {
+        meta.status = 'NOT_STARTED';
+        meta.auto_armed = true;
+        meta.active_day = 0;
+        meta.start_epoch = pEp;
+        meta.anchor_day = 1;
+        meta.anchor_epoch = pEp;
+        schedAddEvent_(meta, nowSec, 0, 'SCHED_ARMED_AUTO', 'CLOUD_ADMIN:' + role, 'Armed placement schedule (waiting for placement time)');
+      } else {
+        var cDay = 1 + Math.floor((nowSec - pEp) / 86400);
+        meta.auto_armed = false;
+        meta.start_epoch = pEp;
+        meta.anchor_day = 1;
+        meta.anchor_epoch = pEp;
+        if (cDay > SCHED_DAYS_) { cDay = SCHED_DAYS_; meta.status = 'COMPLETED'; } else { meta.status = 'RUNNING'; }
+        meta.active_day = cDay;
+        schedApplyDayToCloud_(days[cDay - 1], role, nowMs);
+        meta.last_applied_day = cDay;
+        meta.last_applied_ts = nowSec;
+        schedAddEvent_(meta, nowSec, cDay, 'SCHED_STARTED_AUTO', 'CLOUD_ADMIN:' + role, 'Started automatic placement schedule at Day ' + cDay);
+      }
+    } else {
+      meta.auto_armed = false;
+      meta.status = 'RUNNING';
+      meta.start_epoch = nowSec;
+      meta.anchor_day = sDay;
+      meta.anchor_epoch = nowSec;
+      meta.active_day = sDay;
+      schedApplyDayToCloud_(days[sDay - 1], role, nowMs);
+      meta.last_applied_day = sDay;
+      meta.last_applied_ts = nowSec;
+      schedAddEvent_(meta, nowSec, sDay, 'SCHED_STARTED_MANUAL', 'CLOUD_ADMIN:' + role, 'Manual schedule started at Day ' + sDay);
+    }
+  } else if (op === 'pause') {
+    if (meta.status !== 'RUNNING') return { ok: false, error: 'not_running' };
+    meta.status = 'PAUSED';
+    meta.paused_at = nowSec;
+    schedAddEvent_(meta, nowSec, meta.active_day, 'SCHED_PAUSED', 'CLOUD_ADMIN:' + role, 'Schedule paused (active day settings retained)');
+  } else if (op === 'resume') {
+    if (meta.status !== 'PAUSED') return { ok: false, error: 'not_paused' };
+    if (meta.paused_at > 0 && nowSec > meta.paused_at) meta.paused_accum_s += (nowSec - meta.paused_at);
+    meta.paused_at = 0;
+    meta.status = 'RUNNING';
+    schedAddEvent_(meta, nowSec, meta.active_day, 'SCHED_RESUMED', 'CLOUD_ADMIN:' + role, 'Schedule resumed by Cloud Admin');
+  } else if (op === 'cancel') {
+    if (!req.confirm) return { ok: false, error: 'confirm_required' };
+    meta.status = 'NOT_STARTED';
+    meta.auto_armed = false;
+    meta.active_day = 0;
+    meta.paused_at = 0;
+    meta.paused_accum_s = 0;
+    schedAddEvent_(meta, nowSec, 0, 'SCHED_CANCELLED', 'CLOUD_ADMIN:' + role, 'Schedule cancelled (45-day template preserved)');
+  } else if (op === 'set_day') {
+    var td = Math.floor(Number(req.day));
+    if (!isFinite(td) || td < 1 || td > SCHED_DAYS_) return { ok: false, error: 'invalid_day' };
+    if (!req.confirm) return { ok: false, error: 'confirm_required' };
+    var prev = meta.active_day;
+    if (meta.status !== 'RUNNING' && meta.status !== 'PAUSED') {
+      meta.status = 'RUNNING';
+      meta.start_epoch = nowSec;
+    }
+    meta.auto_armed = false;
+    meta.anchor_day = td;
+    meta.anchor_epoch = nowSec;
+    meta.paused_accum_s = 0;
+    if (meta.status === 'PAUSED') meta.paused_at = nowSec;
+    meta.active_day = td;
+    schedApplyDayToCloud_(days[td - 1], role, nowMs);
+    meta.last_applied_day = td;
+    meta.last_applied_ts = nowSec;
+    schedAddEvent_(meta, nowSec, td, 'SCHED_DAY_MANUAL_SET', 'CLOUD_ADMIN:' + role, 'Manual day correction from Day ' + prev + ' to Day ' + td);
+  } else if (op === 'restore') {
+    var rDay = meta.active_day;
+    if (rDay < 1 || rDay > SCHED_DAYS_) return { ok: false, error: 'no_active_day' };
+    schedApplyDayToCloud_(days[rDay - 1], role, nowMs);
+    meta.last_applied_day = rDay;
+    meta.last_applied_ts = nowSec;
+    schedAddEvent_(meta, nowSec, rDay, 'SCHED_RESTORED', 'CLOUD_ADMIN:' + role, 'Restored Day ' + rDay + ' planned settings');
+  } else {
+    return { ok: false, error: 'unknown_schedule_op' };
+  }
+  meta.version = Number(meta.version || 1) + 1;
+  schedSave_(meta, days, nowMs);
+  return schedBuildReply_(schedTickCloud_(nowMs, { meta: meta, days: days }), false, nowSec);
 }

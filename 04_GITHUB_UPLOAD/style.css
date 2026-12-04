@@ -335,6 +335,8 @@ code, .mono {
 }
 .banner[hidden] { display: none; }
 .sim-banner { background: var(--sim-bg); color: var(--sim-fg); }
+.sim-banner.mode-bad { background: var(--bad-dim); color: #fecaca; }
+:root[data-theme="light"] .sim-banner.mode-bad { color: #991b1b; }
 .offline-banner { background: var(--bad-dim); color: #fecaca; }
 :root[data-theme="light"] .offline-banner { color: #991b1b; }
 .alarm-top-banner { background: var(--bad); color: #fff; cursor: pointer; }

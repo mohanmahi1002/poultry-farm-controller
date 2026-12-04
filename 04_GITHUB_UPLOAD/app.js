@@ -72,26 +72,45 @@
     const heater = d.heater || {}, lights = d.lights || {}, lim = d.limits || {}, man = d.manual || {};
     const rhInf = t.rh_influence || {};
     const sDef = [
-      { id: 'sensor1', name: 'Entrance', slave_addr: 1 },
-      { id: 'sensor2', name: 'Middle', slave_addr: 2 },
-      { id: 'sensor3', name: 'Rear', slave_addr: 3 }
+      { id: 'sensor1', name: 'RS485 1', slave_addr: 1, defInst: false },
+      { id: 'sensor2', name: 'RS485 2', slave_addr: 2, defInst: false },
+      { id: 'sensor3', name: 'RS485 3', slave_addr: 3, defInst: false },
+      { id: 'sensor4', name: 'IIC1', slave_addr: 68, defInst: true }
     ];
     const sensorsIn = Array.isArray(d.sensors) ? d.sensors : [];
     const sensors = sDef.map((sd, i) => {
       const rs = sensorsIn.find((x) => x && x.id === sd.id) || sensorsIn[i] || {};
+      const inst = typeof rs.installed === 'boolean' ? rs.installed : sd.defInst;
       return {
         id: sd.id,
-        name: sd.name,
-        installed: rs.installed !== false,
-        include_in_avg: rs.installed === false ? false : (rs.include_in_avg !== false),
+        name: rs.name || sd.name,
+        installed: inst,
+        include_in_avg: inst ? (rs.include_in_avg !== false) : false,
         slave_addr: Number.isFinite(Number(rs.slave_addr)) ? Math.max(1, Math.min(247, Math.round(Number(rs.slave_addr)))) : sd.slave_addr
       };
     });
-    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5', 'feed_line6', 'feed_line7', 'feed_line8'];
+    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5'];
     const feedersIn = Array.isArray(d.feeders) ? d.feeders : [];
     const feeders = fDef.map((id, i) => {
       const rf = feedersIn.find((x) => x && x.id === id) || feedersIn[i] || {};
       return { id, installed: rf.installed !== false };
+    });
+    const gIds = ['gp1', 'gp2', 'gp3', 'gp4', 'gp5'];
+    const gpIn = Array.isArray(d.gp) ? d.gp : [];
+    const gp = gIds.map((id, i) => {
+      const rg = gpIn.find((x) => x && x.id === id) || gpIn[i] || {};
+      const gm = ['off', 'manual', 'timer', 'schedule'].includes(String(rg.mode || '').toLowerCase()) ? String(rg.mode).toLowerCase() : 'off';
+      return {
+        id,
+        name: String(rg.name || `GP Out ${i + 1}`).slice(0, 31),
+        note: String(rg.note || '').slice(0, 63),
+        mode: gm,
+        manual_on: !!rg.manual_on,
+        timer_on_s: rg.timer_on_s != null && Number(rg.timer_on_s) >= 1 ? Number(rg.timer_on_s) : 60,
+        timer_off_s: rg.timer_off_s != null && Number(rg.timer_off_s) >= 0 ? Number(rg.timer_off_s) : 60,
+        timer_repeat: !!rg.timer_repeat,
+        schedule: Array.isArray(rg.schedule) ? rg.schedule.slice(0, 4).map((w) => ({ on_min: Number(w?.on_min ?? 360), off_min: Number(w?.off_min ?? 420) })) : []
+      };
     });
     const fansIn = Array.isArray(d.fans) ? d.fans : [];
     const fans = Array.from({ length: 16 }, (_, i) => {
@@ -198,13 +217,14 @@
       manual_max_s: 14400,
       sensors,
       feeders,
+      gp,
       fans
     };
   }
 
   function flatToContractSettings(s, prevDoc) {
     const base = prevDoc && typeof prevDoc === 'object' ? JSON.parse(JSON.stringify(prevDoc)) : {};
-    const allowedTop = ['flock_start_date', 'cycle', 'temp', 'humidity', 'pad', 'fogger', 'rooftop', 'heater', 'lights', 'sensors', 'feeders', 'limits', 'manual', 'fans'];
+    const allowedTop = ['flock_start_date', 'cycle', 'temp', 'humidity', 'pad', 'fogger', 'rooftop', 'heater', 'lights', 'sensors', 'feeders', 'gp', 'limits', 'manual', 'fans'];
     const doc = {};
     allowedTop.forEach((k) => { if (base[k] !== undefined) doc[k] = base[k]; });
     delete doc.feed; // Strip legacy inactive feed schedule per firmware contract
@@ -285,27 +305,45 @@
       default_expiry_min: Number((Number(s.manual_default_s || 14400) / 60).toFixed(2))
     };
     const sDef = [
-      { id: 'sensor1', name: 'Entrance', slave_addr: 1 },
-      { id: 'sensor2', name: 'Middle', slave_addr: 2 },
-      { id: 'sensor3', name: 'Rear', slave_addr: 3 }
+      { id: 'sensor1', name: 'RS485 1', slave_addr: 1, defInst: false },
+      { id: 'sensor2', name: 'RS485 2', slave_addr: 2, defInst: false },
+      { id: 'sensor3', name: 'RS485 3', slave_addr: 3, defInst: false },
+      { id: 'sensor4', name: 'IIC1', slave_addr: 68, defInst: true }
     ];
     const srcSens = Array.isArray(s.sensors) ? s.sensors : [];
     doc.sensors = sDef.map((sd, i) => {
       const rs = srcSens.find((x) => x && x.id === sd.id) || srcSens[i] || {};
-      const inst = rs.installed !== false;
+      const inst = typeof rs.installed === 'boolean' ? rs.installed : sd.defInst;
       return {
         id: sd.id,
-        name: sd.name,
+        name: rs.name || sd.name,
         installed: inst,
         include_in_avg: inst ? (rs.include_in_avg !== false) : false,
         slave_addr: Number.isFinite(Number(rs.slave_addr)) ? Math.max(1, Math.min(247, Math.round(Number(rs.slave_addr)))) : sd.slave_addr
       };
     });
-    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5', 'feed_line6', 'feed_line7', 'feed_line8'];
+    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5'];
     const srcFeeders = Array.isArray(s.feeders) ? s.feeders : [];
     doc.feeders = fDef.map((id, i) => {
       const rf = srcFeeders.find((x) => x && x.id === id) || srcFeeders[i] || {};
       return { id, installed: rf.installed !== false };
+    });
+    const gDef = ['gp1', 'gp2', 'gp3', 'gp4', 'gp5'];
+    const srcGp = Array.isArray(s.gp) ? s.gp : [];
+    doc.gp = gDef.map((id, i) => {
+      const rg = srcGp.find((x) => x && x.id === id) || srcGp[i] || {};
+      const gm = ['off', 'manual', 'timer', 'schedule'].includes(String(rg.mode || '').toLowerCase()) ? String(rg.mode).toLowerCase() : 'off';
+      return {
+        id,
+        name: String(rg.name || `GP Out ${i + 1}`).slice(0, 31),
+        note: String(rg.note || '').slice(0, 63),
+        mode: gm,
+        manual_on: !!rg.manual_on,
+        timer_on_s: rg.timer_on_s != null && Number(rg.timer_on_s) >= 1 ? Number(rg.timer_on_s) : 60,
+        timer_off_s: rg.timer_off_s != null && Number(rg.timer_off_s) >= 0 ? Number(rg.timer_off_s) : 60,
+        timer_repeat: !!rg.timer_repeat,
+        schedule: Array.isArray(rg.schedule) ? rg.schedule.slice(0, 4).map((w) => ({ on_min: Number(w?.on_min ?? 360), off_min: Number(w?.off_min ?? 420) })) : []
+      };
     });
     const srcFans = Array.isArray(s.fans) ? s.fans : [];
     doc.fans = Array.from({ length: 16 }, (_, i) => {
@@ -328,6 +366,9 @@
     if (sensor.temp === undefined && s.temp !== undefined) sensor.temp = s.temp;
     if (sensor.rh === undefined && s.rh !== undefined) sensor.rh = s.rh;
     if (sensor.valid === undefined) sensor.valid = sensor.temp != null;
+    if (!Array.isArray(sensor.installed_sensors) && Array.isArray(sensor.sensors)) {
+      sensor.installed_sensors = sensor.sensors.filter((x) => x && x.installed !== false).map((x) => x.id);
+    }
 
     const powerIn = s.power;
     const pObj = (powerIn && typeof powerIn === 'object') ? powerIn : {};
@@ -345,7 +386,7 @@
       alert: !ebAvail
     }, pObj);
 
-    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5', 'feed_line6', 'feed_line7', 'feed_line8'];
+    const fDef = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5'];
     const rawItems = Array.isArray(s.feeders?.items) ? s.feeders.items : [];
     const feederItems = fDef.map((id, idx) => {
       const it = rawItems.find((x) => x && x.id === id) || rawItems[idx] || {};
@@ -358,11 +399,34 @@
         gpio_bit: it.gpio_bit ?? (21 + idx)
       };
     });
+    const gDef = ['gp1', 'gp2', 'gp3', 'gp4', 'gp5'];
+    const rawGpItems = Array.isArray(s.gp?.items) ? s.gp.items : [];
+    const gpItems = gDef.map((id, idx) => {
+      const it = rawGpItems.find((x) => x && x.id === id) || rawGpItems[idx] || {};
+      return {
+        id,
+        name: it.name || `GP Out ${idx + 1}`,
+        note: it.note || '',
+        mode: it.mode || 'off',
+        on: !!it.on,
+        reason: it.reason || 'off',
+        manual_on: !!it.manual_on,
+        timer_on_s: it.timer_on_s ?? 60,
+        timer_off_s: it.timer_off_s ?? 60,
+        timer_repeat: !!it.timer_repeat,
+        schedule: Array.isArray(it.schedule) ? it.schedule : [],
+        gpio_bit: it.gpio_bit ?? (idx < 3 ? 29 + idx : idx - 3)
+      };
+    });
 
     const fogIn = s.fogger;
     const fogObj = (fogIn && typeof fogIn === 'object') ? Object.assign({ on: false, mode: 'AUTO', reason: 'idle', rh_blocked: false }, fogIn) : { on: !!fogIn, mode: 'AUTO', reason: fogIn ? 'active' : 'idle', rh_blocked: false };
     const roofIn = s.rooftop_cooling || s.rooftop;
     const roofObj = (roofIn && typeof roofIn === 'object') ? Object.assign({ on: false, mode: 'AUTO', reason: 'idle' }, roofIn) : { on: !!roofIn, mode: 'AUTO', reason: roofIn ? 'active' : 'idle' };
+    const heatIn = s.heater;
+    const heatObj = (heatIn && typeof heatIn === 'object') ? Object.assign({ enabled: true, on: false, mode: 'AUTO', hw_ok: true, reason: heatIn.on ? 'heating' : 'standby' }, heatIn) : { enabled: true, on: !!heatIn, mode: 'AUTO', hw_ok: true, reason: heatIn ? 'heating' : 'standby' };
+    const estopIn = s.estop;
+    const estopObj = (estopIn && typeof estopIn === 'object') ? Object.assign({ monitored: false, ok: true, tripped: false }, estopIn) : { monitored: false, ok: true, tripped: false };
 
     const fans = Array.from({ length: 16 }, (_, i) => {
       const f = (Array.isArray(s.fans) ? s.fans.find((x) => Number(x.id) === i + 1) || s.fans[i] : null) || {};
@@ -387,6 +451,8 @@
       ts: tsSec,
       ts_ist: s.ts_ist || istFmt(new Date(tsSec * 1000)),
       io_backend: s.io_backend || (DEMO ? 'sim' : (s.sim ? 'sim' : 'cloud_sync')),
+      operating_mode: s.operating_mode || (DEMO || s.io_backend === 'sim' || s.sim ? 'SIMULATION' : (s.online === false ? 'HARDWARE DISCONNECTED' : '')),
+      operating_reason: s.operating_reason || (DEMO ? 'Offline Demo Mode (synthetic readings; no physical hardware)' : ''),
       cmd_source: s.cmd_source || s.command_source || 'CLOUD_SYNC',
       phase: s.phase || 'NORMAL',
       stage: s.stage ?? '—',
@@ -398,9 +464,11 @@
       pad: typeof s.pad === 'object' ? s.pad : { on: !!s.pad, reason: s.pad ? 'active' : 'idle' },
       fogger: fogObj,
       rooftop_cooling: roofObj,
-      heater: typeof s.heater === 'object' ? s.heater : { on: !!s.heater },
+      heater: heatObj,
+      estop: estopObj,
       lights: typeof s.lights === 'object' ? s.lights : { on: !!s.light, mode: 'AUTO' },
-      feeders: { enabled: s.feeders?.enabled !== false, manual_only: true, count: 9, items: feederItems },
+      feeders: { enabled: s.feeders?.enabled !== false, manual_only: true, count: 6, items: feederItems },
+      gp: { count: 5, items: gpItems },
       power: powerObj,
       alarms: Array.isArray(s.alarms) ? s.alarms : [],
       masks: Array.isArray(s.masks) ? s.masks : [],
@@ -431,17 +499,23 @@
     lastChangeTs: Math.floor(Date.now() / 1000) - 3600,
     feeders: {
       main_feeder: false, feed_line1: false, feed_line2: false, feed_line3: false,
-      feed_line4: false, feed_line5: false, feed_line6: false, feed_line7: false, feed_line8: false
+      feed_line4: false, feed_line5: false
     },
     light: 'AUTO',
     foggerMode: 'AUTO',
     rooftopMode: 'AUTO',
+    heaterMode: 'AUTO',
     ebAvail: true,
     genAvail: false,
     acked: false,
     gpio: [
-      { id: 'SIM_LED', label: 'Demo LED (SIMULATED)', backend: 'sysfs', dir: 'out', allow_write: true, owner: 'user', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
-      { id: 'SIM_INPUT', label: 'Demo Input (SIMULATED)', backend: 'gpiod', dir: 'in', allow_write: false, owner: 'TODO_USER', desired: null, actual: false, state: 'UNKNOWN', last_change_ts: null, request_id: '', error: '' }
+      { id: 'FOGGER_D20', label: 'Fogger Relay (D20 / Row 13)', backend: 'axi_gpio', dir: 'out', allow_write: false, owner: 'poultryd', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'ROOFTOP_C20', label: 'Rooftop Cooling (C20 / Row 14)', backend: 'axi_gpio', dir: 'out', allow_write: false, owner: 'poultryd', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'GP_OUT_1_B20', label: 'GP OUT 1 (B20 / Row 15)', backend: 'axi_gpio', dir: 'out', allow_write: false, owner: 'poultryd', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'GP_OUT_4_B19', label: 'GP OUT 4 (B19 Ch2.0 / Row 18)', backend: 'axi_gpio', dir: 'out', allow_write: false, owner: 'poultryd', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'DIN0_EB_F16', label: 'Main/EB Power Detect (din[0] F16)', backend: 'axi_gpio', dir: 'in', allow_write: false, owner: 'poultryd', desired: null, actual: true, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'SHT30_I2C0', label: 'I2C0 SHT30 L16/L17 (/dev/i2c-0 @ 0x44)', backend: 'i2c', dir: 'in', allow_write: false, owner: 'poultryd', desired: null, actual: true, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' },
+      { id: 'SIM_LED', label: 'Demo LED (SIMULATED)', backend: 'sysfs', dir: 'out', allow_write: true, owner: 'user', desired: false, actual: false, state: 'CONFIRMED', last_change_ts: Math.floor(Date.now() / 1000), request_id: '', error: '' }
     ]
   };
   M.doc = {
@@ -459,16 +533,23 @@
     heater: { max_fans_on: 2, on_offset_c: -4, off_offset_c: -1.5 },
     lights: { program: [{ from_day: 0, on_h: 6, off_h: 22 }] },
     sensors: [
-      { id: 'sensor1', name: 'Entrance', installed: true, include_in_avg: true, slave_addr: 1 },
-      { id: 'sensor2', name: 'Middle', installed: true, include_in_avg: true, slave_addr: 2 },
-      { id: 'sensor3', name: 'Rear', installed: true, include_in_avg: true, slave_addr: 3 }
+      { id: 'sensor1', name: 'RS485 1', installed: false, include_in_avg: false, slave_addr: 1 },
+      { id: 'sensor2', name: 'RS485 2', installed: false, include_in_avg: false, slave_addr: 2 },
+      { id: 'sensor3', name: 'RS485 3', installed: false, include_in_avg: false, slave_addr: 3 },
+      { id: 'sensor4', name: 'IIC1', installed: true, include_in_avg: true, slave_addr: 68 }
     ],
     feeders: [
       { id: 'main_feeder', installed: true },
       { id: 'feed_line1', installed: true }, { id: 'feed_line2', installed: true },
       { id: 'feed_line3', installed: true }, { id: 'feed_line4', installed: true },
-      { id: 'feed_line5', installed: true }, { id: 'feed_line6', installed: true },
-      { id: 'feed_line7', installed: true }, { id: 'feed_line8', installed: true }
+      { id: 'feed_line5', installed: true }
+    ],
+    gp: [
+      { id: 'gp1', name: 'GP Out 1', note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] },
+      { id: 'gp2', name: 'GP Out 2', note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] },
+      { id: 'gp3', name: 'GP Out 3', note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] },
+      { id: 'gp4', name: 'GP Out 4', note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] },
+      { id: 'gp5', name: 'GP Out 5', note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] }
     ],
     limits: { critical_temp_c: 38, sensor_lost_s: 60, safe_min_c: 5, safe_max_c: 45 },
     manual: { default_expiry_min: 240 },
@@ -485,11 +566,12 @@
       M.tick++;
       const baseTemp = 28.2 + 1.8 * Math.sin(M.tick * 0.35);
       const baseRh = 62.0 + 6 * Math.cos(M.tick * 0.25);
-      const offsets = [-0.2, 0.0, 0.2];
+      const offsets = [-0.2, 0.0, 0.2, 0.1];
       const sensCfg = Array.isArray(M.doc.sensors) ? M.doc.sensors : [];
-      const sensorChannels = ['Entrance', 'Middle', 'Rear'].map((nm, idx) => {
-        const cfgS = sensCfg[idx] || { id: `sensor${idx + 1}`, name: nm, installed: true, include_in_avg: true, slave_addr: idx + 1 };
-        const inst = cfgS.installed !== false;
+      const sensorChannels = ['RS485 1', 'RS485 2', 'RS485 3', 'IIC1'].map((nm, idx) => {
+        const defInst = idx === 3;
+        const cfgS = sensCfg[idx] || { id: `sensor${idx + 1}`, name: nm, installed: defInst, include_in_avg: defInst, slave_addr: idx === 3 ? 68 : idx + 1 };
+        const inst = cfgS.installed !== undefined ? !!cfgS.installed : defInst;
         const inc = inst && cfgS.include_in_avg !== false;
         const tVal = inst ? Number((baseTemp + offsets[idx]).toFixed(1)) : null;
         const hVal = inst ? Number((baseRh + offsets[idx] * 2).toFixed(1)) : null;
@@ -498,7 +580,7 @@
           name: cfgS.name || nm,
           installed: inst,
           include_in_avg: inc,
-          slave_addr: cfgS.slave_addr || (idx + 1),
+          slave_addr: cfgS.slave_addr || (idx === 3 ? 68 : idx + 1),
           valid: inst,
           fault: false,
           comm_status: inst ? 'OK' : 'NOT_INSTALLED',
@@ -525,8 +607,10 @@
       const fogOn = M.foggerMode === 'MANUAL_ON' ? true : (M.foggerMode === 'MANUAL_OFF' ? false : fogAutoOn);
       const roofAutoOn = !!(M.doc.rooftop?.enable && temp != null && temp >= tgt + (M.doc.rooftop.on_above_c ?? 2));
       const roofOn = M.rooftopMode === 'MANUAL_ON' ? true : (M.rooftopMode === 'MANUAL_OFF' ? false : roofAutoOn);
+      const heatAutoOn = temp != null && temp <= tgt - Math.abs(M.doc.heater?.on_offset_c ?? 4);
+      const heatOn = M.heaterMode === 'MANUAL_ON' ? true : (M.heaterMode === 'MANUAL_OFF' ? false : heatAutoOn);
       const fCfg = Array.isArray(M.doc.feeders) ? M.doc.feeders : [];
-      const fIds = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5', 'feed_line6', 'feed_line7', 'feed_line8'];
+      const fIds = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5'];
       const feederItems = fIds.map((id, idx) => {
         const inst = (fCfg[idx]?.installed !== false);
         if (!inst) M.feeders[id] = false;
@@ -538,13 +622,32 @@
           gpio_bit: 21 + idx
         };
       });
+      const gCfg = Array.isArray(M.doc.gp) ? M.doc.gp : [];
+      const gpItems = ['gp1', 'gp2', 'gp3', 'gp4', 'gp5'].map((id, idx) => {
+        const g = gCfg[idx] || { id, name: `GP Out ${idx + 1}`, note: '', mode: 'off', manual_on: false, timer_on_s: 60, timer_off_s: 60, timer_repeat: false, schedule: [] };
+        const on = g.mode === 'manual' && !!g.manual_on;
+        return {
+          id,
+          name: g.name || `GP Out ${idx + 1}`,
+          note: g.note || '',
+          mode: g.mode || 'off',
+          on,
+          reason: on ? 'manual_on' : (g.mode === 'off' ? 'off' : g.mode),
+          manual_on: !!g.manual_on,
+          timer_on_s: g.timer_on_s || 60,
+          timer_off_s: g.timer_off_s ?? 60,
+          timer_repeat: !!g.timer_repeat,
+          schedule: Array.isArray(g.schedule) ? g.schedule : [],
+          gpio_bit: idx < 3 ? 29 + idx : idx - 3
+        };
+      });
       const alarms = !incValid.length
-        ? [{ id: 'sensor_lost', level: 'CRITICAL', state: 'active', since: nowS - 15, acked: false, text: 'FALLBACK: No installed & included RS485 sensor valid' }]
+        ? [{ id: 'sensor_lost', level: 'CRITICAL', state: 'active', since: nowS - 15, acked: false, text: 'FALLBACK: No installed & included sensor valid' }]
         : (!M.acked && temp > tgt + 1.5 ? [{ id: 'high_temp', level: 'WARNING', state: 'active', since: nowS - 90, acked: false, text: `Demo temp ${temp}°C above ${tgt}°C` }] : []);
       const pSrc = (M.ebAvail && M.genAvail) ? 'BOTH' : M.ebAvail ? 'EB' : M.genAvail ? 'GEN' : 'NONE';
       return {
         ok: true, role: r, version: '9.1.0-demo', ts: nowS, last_report_ts: nowS, last_report_s_ago: 1, online: true,
-        io_backend: 'sim', phase: incValid.length ? 'NORMAL' : 'FALLBACK', stage: fans.filter((x) => x.commanded).length, target_c: tgt, age_days: 12,
+        io_backend: 'sim', operating_mode: 'SIMULATION', operating_reason: 'Offline Demo Mode (simulated telemetry only; no MYIR board or physical outputs)', phase: incValid.length ? 'NORMAL' : 'FALLBACK', stage: fans.filter((x) => x.commanded).length, target_c: tgt, age_days: 12,
         sensor: {
           temp, rh, valid: incValid.length > 0, age_s: incValid.length ? 2 : null,
           installed_sensors: sensorChannels.filter((x) => x.installed).map((x) => x.id),
@@ -553,11 +656,13 @@
         },
         fans,
         pad: { on: false, reason: 'idle' },
-        fogger: { on: fogOn, mode: M.foggerMode === 'AUTO' ? 'AUTO' : 'MANUAL', rh_blocked: fogRhBlk, reason: fogRhBlk ? 'rh_blocked' : (fogOn ? 'active' : 'idle'), gpio_bit: 30 },
-        rooftop_cooling: { on: roofOn, mode: M.rooftopMode === 'AUTO' ? 'AUTO' : 'MANUAL', reason: roofOn ? 'active' : 'idle', gpio_bit: 31 },
-        heater: { on: false },
+        fogger: { on: fogOn, mode: M.foggerMode === 'AUTO' ? 'AUTO' : 'MANUAL', rh_blocked: fogRhBlk, reason: fogRhBlk ? 'rh_blocked' : (fogOn ? 'active' : 'idle'), gpio_bit: 27 },
+        rooftop_cooling: { on: roofOn, mode: M.rooftopMode === 'AUTO' ? 'AUTO' : 'MANUAL', reason: roofOn ? 'active' : 'idle', gpio_bit: 28 },
+        heater: { enabled: true, on: heatOn, mode: M.heaterMode === 'AUTO' ? 'AUTO' : 'MANUAL', hw_ok: true, reason: M.heaterMode === 'AUTO' ? (heatOn ? 'heating' : 'standby') : (heatOn ? 'manual_on' : 'manual_off'), gpio_bit: 19 },
+        estop: { monitored: true, ok: true, tripped: false },
         lights: { on: M.light === 'ON' || M.light === 'AUTO', mode: M.light },
-        feeders: { enabled: true, manual_only: true, count: 9, items: feederItems },
+        feeders: { enabled: true, manual_only: true, count: 6, items: feederItems },
+        gp: { count: 5, items: gpItems },
         power: { enabled: true, mode: 'input_detect_only', main_eb_available: M.ebAvail, generator_available: M.genAvail, source: pSrc, state: pSrc, last_change_ts: M.lastChangeTs, alert: !M.ebAvail },
         alarms, masks: [], buzzer: { on: alarms.length > 0 && M.mutedUntil < nowS, muted: M.mutedUntil > nowS }, alarm_relay: alarms.length > 0,
         clock: { synced: true, source: 'DEMO_RTC' },
@@ -597,9 +702,20 @@
           const p = c.args || {};
           if (c.cmd === 'set_fan_mode') { const f = M.doc.fans.find((x) => 'fan' + x.id === p.channel); if (f) f.mode = p.value; }
           if (c.cmd === 'set_feeder' && Object.prototype.hasOwnProperty.call(M.feeders, p.channel)) M.feeders[p.channel] = p.value === 'ON';
+          if (c.cmd === 'set_gp') {
+            const g = (M.doc.gp || []).find((x) => x.id === p.channel);
+            if (g) {
+              if (p.value === 'OFF') { g.mode = 'off'; g.manual_on = false; }
+              else if (p.value === 'ON' || p.value === 'MANUAL_ON') { g.mode = 'manual'; g.manual_on = true; }
+              else if (p.value === 'MANUAL_OFF') { g.mode = 'manual'; g.manual_on = false; }
+              else if (p.value === 'TIMER') { g.mode = 'timer'; }
+              else if (p.value === 'SCHEDULE') { g.mode = 'schedule'; }
+            }
+          }
           if (c.cmd === 'set_light_mode') M.light = p.value;
           if (c.cmd === 'set_fogger_mode') M.foggerMode = p.value === 'ON' ? 'MANUAL_ON' : (p.value === 'OFF' ? 'MANUAL_OFF' : 'AUTO');
           if (c.cmd === 'set_rooftop_mode') M.rooftopMode = p.value === 'ON' ? 'MANUAL_ON' : (p.value === 'OFF' ? 'MANUAL_OFF' : 'AUTO');
+          if (c.cmd === 'set_heater_mode') M.heaterMode = (p.value === 'ON' || p.value === 'MANUAL_ON') ? 'MANUAL_ON' : ((p.value === 'OFF' || p.value === 'MANUAL_OFF') ? 'MANUAL_OFF' : 'AUTO');
           if (c.cmd === 'ack_alarm') M.acked = true;
           if (c.cmd === 'mute_alarm') M.mutedUntil = nowS + Number(p.value || 15) * 60;
           M.logs.unshift({ ts: nowS, code: c.cmd, kind: 'commands', text: `${c.cmd} ${JSON.stringify(p)}` });
@@ -632,25 +748,164 @@
       setTimeout(() => { p.actual = val; p.state = 'CONFIRMED'; p.last_change_ts = Math.floor(Date.now() / 1000); }, 1200);
       return { ok: true, role: r, pin: p.id, desired: val, request_id: p.request_id, state: 'PENDING' };
     }
+    if (action === 'schedule_get' || action === 'schedule_put' || action === 'schedule_action') {
+      if (!M.sched) {
+        const fans0 = () => Array.from({ length: 16 }, (_, i) => ({ id: i + 1, installed: i < 4, role: 'TEMP', mode: 'AUTO', group: 0, offset_c: 0 }));
+        const days0 = Array.from({ length: 45 }, (_, idx) => {
+          const dn = idx + 1;
+          return {
+            day: dn, label: `Day ${dn}`, production_phase: dn <= 14 ? 'brooding' : (dn <= 28 ? 'growing' : 'finisher'),
+            target_c: dn <= 7 ? Number((33 - (dn - 1) * 0.4).toFixed(1)) : Number((30 - Math.min(28, dn - 7) * 0.35).toFixed(1)),
+            critical_c: 38.0, critical_hyst_c: 2.0, temp_step_c: 1.0, temp_hyst_c: 0.5,
+            temp_min_on_s: 30, temp_min_off_s: 30, temp_start_delay_s: 10, temp_rotate: true, temp_rotate_s: 0, use_age_curve: false,
+            fan_count: 4, fan_mode: 'temp', cycle_on_s: 60, cycle_off_s: 240, cycle_stagger_s: 5, cycle_hot_above_c: 3.0, cycle_hot_hyst_c: 1.0, cycle_hot_fans: 0,
+            fans: fans0(),
+            rh_enable: false, rh_high_pct: 70.0, rh_hyst_pct: 5.0, rh_target_shift_c: 2.0,
+            pad_rh_block_enable: false, pad_rh_block_pct: 85.0, pad_dry_enable: false, pad_dry_rh_on_pct: 40.0, pad_dry_rh_off_pct: 50.0,
+            pad_enable: dn >= 15, pad_hot_enable: true, pad_hot_above_c: 3.0, pad_hot_hyst_c: 1.0, pad_abs_temp_enable: false, pad_temp_limit_c: 32.0,
+            pad_min_fans: 1, pad_airflow_delay_s: 5, pad_dry_min_temp_c: 20.0, pad_pulse_on_s: 0, pad_pulse_off_s: 0, sump_debounce_s: 3,
+            heater_enable: dn <= 14, heater_on_below_c: 5.0, heater_off_below_c: 2.0, heater_min_on_s: 10, heater_min_off_s: 10, heater_max_on_s: 0, heater_max_fans: 1,
+            fogger_enable: dn >= 15, fogger_on_above_c: 4.0, fogger_hyst_c: 1.0, fogger_rh_block_enable: true, fogger_rh_block_pct: 80.0, fogger_pulse_on_s: 20, fogger_pulse_off_s: 120,
+            rooftop_enable: dn >= 18, rooftop_on_above_c: 2.0, rooftop_hyst_c: 1.0, rooftop_min_on_s: 30, rooftop_min_off_s: 30,
+            lights: [{ on_min: 360, off_min: 1080 }],
+            ff_enable: true, ff_window_s: 600, ff_rise_c: 0.5, fb_on_s: 180, fb_off_s: 120,
+            safe_min_c: 5.0, safe_max_c: 45.0, sensor_lost_s: 60, sensor_recover_s: 10, sample_interval_s: 60,
+            manual_default_s: 14400, manual_max_s: 14400, alarm_banner: true, alarm_sound: true, alarm_auto_show: false
+          };
+        });
+        M.sched = {
+          version: 1, configured: true, mode: 'auto', status: 'RUNNING', auto_armed: false,
+          placement_datetime: '', placement_epoch: nowS - 4 * 86400, manual_start_day: 1,
+          start_epoch: nowS - 4 * 86400, anchor_day: 5, anchor_epoch: nowS - 1800,
+          paused_at: 0, paused_accum_s: 0, current_day: 5, total_days: 45,
+          last_applied_day: 5, last_applied_ts: nowS - 1800, last_saved_ts: nowS - 3600,
+          events: [{ seq: 1, ts: nowS - 3600, day: 5, code: 'SCHED_STARTED_AUTO', actor: 'DEMO_ADMIN', text: 'Demo 45-Day Plan running at Day 5' }],
+          days: days0
+        };
+      }
+      const ms = M.sched;
+      const parseDt = (s) => {
+        if (!s) return 0;
+        const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(String(s).trim());
+        return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000) - 330 * 60 : null;
+      };
+      const fmtDt = (ep) => {
+        if (!ep) return '';
+        const x = new Date((ep + 330 * 60) * 1000);
+        const p2 = (n) => (n < 10 ? '0' : '') + n;
+        return `${x.getUTCFullYear()}-${p2(x.getUTCMonth() + 1)}-${p2(x.getUTCDate())}T${p2(x.getUTCHours())}:${p2(x.getUTCMinutes())}`;
+      };
+      const applyDayToDemoDoc = (dn) => {
+        const dd = ms.days[dn - 1];
+        if (!dd || !M.doc) return;
+        M.doc.temp = Object.assign({}, M.doc.temp || {}, { target_c: dd.target_c, step_c: dd.temp_step_c, hysteresis_c: dd.temp_hyst_c });
+        if (M.doc.limits) M.doc.limits.critical_temp_c = dd.critical_c;
+        if (M.doc.fogger) M.doc.fogger.enable = !!dd.fogger_enable;
+        if (M.doc.rooftop) M.doc.rooftop.enable = !!dd.rooftop_enable;
+        if (M.doc.heater) M.doc.heater.enable = !!dd.heater_enable;
+      };
+      if ((action === 'schedule_put' || action === 'schedule_action') && r !== 'admin') {
+        return { ok: false, error: 'forbidden' };
+      }
+      if (action === 'schedule_put') {
+        if (d.base_version !== undefined && Number(d.base_version) !== ms.version) return { ok: false, error: 'version_conflict' };
+        if (Array.isArray(d.days) && d.days.length === 45) ms.days = JSON.parse(JSON.stringify(d.days));
+        if (d.mode) ms.mode = d.mode;
+        if (d.placement_datetime !== undefined) {
+          const ep = parseDt(d.placement_datetime);
+          if (ep === null) return { ok: false, error: 'invalid_datetime' };
+          ms.placement_datetime = d.placement_datetime; ms.placement_epoch = ep;
+        }
+        if (d.manual_start_day !== undefined) ms.manual_start_day = Number(d.manual_start_day) || 1;
+        ms.configured = true; ms.version++; ms.last_saved_ts = nowS;
+        ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: ms.current_day || 0, code: 'SCHED_SAVED', actor: 'DEMO_ADMIN', text: 'Saved 45-Day Plan in Demo Admin' });
+      } else if (action === 'schedule_action') {
+        const op = d.op;
+        if (op === 'start') {
+          ms.mode = d.mode || ms.mode || 'auto';
+          const ep = d.placement_datetime !== undefined ? parseDt(d.placement_datetime) : ms.placement_epoch;
+          if (ms.mode === 'auto' && !(ep > 0)) return { ok: false, error: 'placement_required' };
+          ms.placement_datetime = d.placement_datetime || ms.placement_datetime;
+          ms.placement_epoch = ep || 0;
+          ms.manual_start_day = Number(d.start_day || ms.manual_start_day || 1);
+          if (ms.mode === 'auto' && nowS < ep) {
+            ms.status = 'NOT_STARTED'; ms.auto_armed = true; ms.current_day = 0; ms.start_epoch = ep;
+          } else {
+            const dn = ms.mode === 'auto' ? Math.min(45, 1 + Math.floor((nowS - ep) / 86400)) : ms.manual_start_day;
+            ms.status = 'RUNNING'; ms.auto_armed = false; ms.current_day = dn; ms.anchor_day = dn; ms.anchor_epoch = nowS; ms.start_epoch = nowS;
+            ms.last_applied_day = dn; ms.last_applied_ts = nowS; applyDayToDemoDoc(dn);
+          }
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: ms.current_day, code: 'SCHED_STARTED', actor: 'DEMO_ADMIN', text: `Started schedule (${ms.mode}, Day ${ms.current_day})` });
+        } else if (op === 'pause') {
+          if (ms.status !== 'RUNNING') return { ok: false, error: 'not_running' };
+          ms.status = 'PAUSED'; ms.paused_at = nowS;
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: ms.current_day, code: 'SCHED_PAUSED', actor: 'DEMO_ADMIN', text: 'Paused schedule' });
+        } else if (op === 'resume') {
+          if (ms.status !== 'PAUSED') return { ok: false, error: 'not_paused' };
+          ms.paused_at = 0; ms.status = 'RUNNING';
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: ms.current_day, code: 'SCHED_RESUMED', actor: 'DEMO_ADMIN', text: 'Resumed schedule' });
+        } else if (op === 'cancel') {
+          ms.status = 'NOT_STARTED'; ms.auto_armed = false; ms.current_day = 0;
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: 0, code: 'SCHED_CANCELLED', actor: 'DEMO_ADMIN', text: 'Cancelled schedule (template kept)' });
+        } else if (op === 'set_day') {
+          const td = Math.max(1, Math.min(45, Number(d.day || 1)));
+          ms.status = 'RUNNING'; ms.auto_armed = false; ms.current_day = td; ms.anchor_day = td; ms.anchor_epoch = nowS;
+          ms.last_applied_day = td; ms.last_applied_ts = nowS; applyDayToDemoDoc(td);
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: td, code: 'SCHED_DAY_MANUAL_SET', actor: 'DEMO_ADMIN', text: `Switched to Day ${td}` });
+        } else if (op === 'restore') {
+          if (ms.current_day >= 1) applyDayToDemoDoc(ms.current_day);
+          ms.events.unshift({ seq: ms.events.length + 1, ts: nowS, day: ms.current_day, code: 'SCHED_RESTORED', actor: 'DEMO_ADMIN', text: `Restored Day ${ms.current_day}` });
+        }
+        ms.version++;
+      }
+      const ad = ms.current_day >= 1 ? ms.days[ms.current_day - 1] : null;
+      const ndNum = ms.current_day >= 1 && ms.current_day < 45 ? ms.current_day + 1 : (ms.current_day === 0 ? 1 : 0);
+      const nd = ndNum ? ms.days[ndNum - 1] : null;
+      const secNext = ms.auto_armed && ms.placement_epoch > nowS ? ms.placement_epoch - nowS : (ms.status === 'RUNNING' ? 84600 : null);
+      return {
+        ok: true, role: r, origin: 'cloud_demo', version: ms.version, configured: ms.configured, mode: ms.mode, status: ms.status,
+        auto_armed: ms.auto_armed, placement_datetime: ms.placement_datetime || fmtDt(ms.placement_epoch), placement_epoch: ms.placement_epoch,
+        manual_start_day: ms.manual_start_day, start_epoch: ms.start_epoch, start_datetime: fmtDt(ms.start_epoch),
+        current_day: ms.current_day, total_days: 45, last_applied_day: ms.last_applied_day, last_applied_ts: ms.last_applied_ts,
+        last_saved_ts: ms.last_saved_ts, board_now: nowS, tz_offset_min: 330, seconds_until_next_day: secNext,
+        progress_pct: ms.current_day ? Number(((ms.current_day * 100) / 45).toFixed(1)) : 0,
+        active_profile: ad ? { day: ad.day, label: ad.label, production_phase: ad.production_phase, target_c: ad.target_c, critical_c: ad.critical_c, fan_count: ad.fan_count, fan_mode: ad.fan_mode, pad_enable: ad.pad_enable, fogger_enable: ad.fogger_enable, rooftop_enable: ad.rooftop_enable, heater_enable: ad.heater_enable, rh_enable: ad.rh_enable, light_count: (ad.lights || []).length } : null,
+        next_day_preview: nd ? { day: nd.day, label: nd.label, production_phase: nd.production_phase, target_c: nd.target_c, critical_c: nd.critical_c, fan_count: nd.fan_count, fan_mode: nd.fan_mode, cycle_on_s: nd.cycle_on_s, cycle_off_s: nd.cycle_off_s, rh_enable: nd.rh_enable, rh_high_pct: nd.rh_high_pct, pad_enable: nd.pad_enable, fogger_enable: nd.fogger_enable, rooftop_enable: nd.rooftop_enable, heater_enable: nd.heater_enable, light_count: (nd.lights || []).length } : null,
+        overrides: { active: false, count: 0, items: [] },
+        events: ms.events.slice(0, 25),
+        days: JSON.parse(JSON.stringify(ms.days))
+      };
+    }
     return { ok: false, error: 'unknown_action' };
   }
 
   async function gasCall(action, data = {}) {
     if (DEMO) return runMockAction(action, data);
     if (!CFG.APPS_SCRIPT_URL) throw new Error('APPS_SCRIPT_URL not configured in config.js');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 18000);
-    try {
-      const r = await fetch(CFG.APPS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ key: _getKey(), action, ...data }),
-        signal: ctrl.signal
-      });
-      return await r.json();
-    } finally {
-      clearTimeout(timer);
+    const idempotentReads = new Set(['status', 'settings_get', 'schedule_get', 'command_status', 'alarms', 'logs', 'board', 'gpio_status', 'recent']);
+    const maxAttempts = idempotentReads.has(action) ? 2 : 1;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 26000);
+      try {
+        const r = await fetch(CFG.APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ key: _getKey(), action, ...data }),
+          signal: ctrl.signal
+        });
+        return await r.json();
+      } catch (e) {
+        lastErr = e;
+        if (attempt < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 700));
+        }
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    throw lastErr || new Error('Apps Script request failed');
   }
 
   const CMD_CACHE = new Map();
@@ -663,7 +918,7 @@
       pollMs: Number(CFG.POLL_MS) || 15000,
       cmdPollMs: Number(CFG.CMD_POLL_MS) || 5000,
       cmdPollMax: Math.max(6, Math.ceil((Number(CFG.CMD_TIMEOUT_S) || 180) / Math.max(1, (Number(CFG.CMD_POLL_MS) || 5000) / 1000))),
-      supportsSchedule: false,
+      supportsSchedule: true,
       supportsProfileBoard: false,
       supportsBackups: false,
       supportsImportReset: false,
@@ -716,7 +971,7 @@
         defaultTunnel: 'Google Apps Script (Cloud API)',
         storagePath: 'Google Sheets + Board Sync',
         backupNote: '<div class="note-box" style="margin-top:6px"><b>NOT AVAILABLE IN CLOUD MODE:</b> Board filesystem backups, restore, import, and factory reset are restricted to the local MYIR controller HMI. Export JSON downloads the current cloud config snapshot.</div>',
-        scheduleCloudHelp: 'Connect via your Local MYIR controller HMI to edit Day 1–45 settings, arm Placement Date auto mode, Pause/Resume, or Restore planned settings.',
+        scheduleCloudHelp: 'Cloud Admin login can edit the Day 1–45 Farm Schedule, save templates, arm Placement Date or Manual mode, pause/resume, jump to a day, and restore settings (viewer & operator keys have read-only access).',
         authHelp: 'Enter your Apps Script viewer, operator, or admin key (stored only in this browser, never in code).',
         authPlaceholder: 'Paste viewer/operator/admin access key',
         daemonDownHtml: 'Cloud backend configuration issue.',
@@ -911,6 +1166,34 @@
           return { ok: true, status: 200, data: { ok: true, backups: [] } };
         }
 
+        if (path === '/api/schedule' && method === 'GET') {
+          const r = await gasCall('schedule_get');
+          if (!r || r.ok === false) return { ok: false, status: r?.error === 'auth' ? 401 : (r?.error === 'forbidden' ? 403 : 500), data: r };
+          if (r.role) ROLE = r.role;
+          return { ok: true, status: 200, data: r };
+        }
+
+        if (path === '/api/schedule' && method === 'PUT') {
+          if (!ADAPTER.canAdmin()) return { ok: false, status: 403, data: { ok: false, msg: 'Administrator key required to edit and save the 45-Day Schedule in Cloud Mode.' } };
+          const r = await gasCall('schedule_put', bodyObj);
+          if (!r || r.ok === false) {
+            const st = r?.error === 'forbidden' ? 403 : (r?.error === 'version_conflict' || r?.error === 'confirm_required' ? 409 : 422);
+            return { ok: false, status: st, data: { ok: false, msg: r?.error || 'Schedule save rejected' } };
+          }
+          return { ok: true, status: 200, data: r };
+        }
+
+        const schedActMatch = /^\/api\/schedule\/(start|pause|resume|cancel|set_day|restore)$/.exec(path);
+        if (schedActMatch && method === 'POST') {
+          if (!ADAPTER.canAdmin()) return { ok: false, status: 403, data: { ok: false, msg: 'Administrator key required to control the 45-Day Schedule in Cloud Mode.' } };
+          const r = await gasCall('schedule_action', Object.assign({ op: schedActMatch[1] }, bodyObj));
+          if (!r || r.ok === false) {
+            const st = r?.error === 'forbidden' ? 403 : (r?.error === 'confirm_required' || r?.error === 'not_running' || r?.error === 'not_paused' || r?.error === 'no_active_day' ? 409 : 422);
+            return { ok: false, status: st, data: { ok: false, msg: r?.error || 'Schedule action failed' } };
+          }
+          return { ok: true, status: 200, data: r };
+        }
+
         if (path.startsWith('/api/schedule') || path.startsWith('/api/config/')) {
           return { ok: false, status: 501, data: { ok: false, not_available_in_cloud: true, msg: 'NOT AVAILABLE IN CLOUD MODE — Board-local feature (MYIR USB HMI required).' } };
         }
@@ -957,29 +1240,32 @@
     overview: 'Farm Overview',
     monitoring: 'Live Shed Status',
     fans: 'Fans (16)',
-    feeders: 'Feeding System (9)',
+    feeders: 'Feeding System (6)',
     ventilation: 'Ventilation Timing',
     climate: 'Temperature & Humidity',
     cooling_heating: 'Cooling & Heating',
     water: 'Water Management',
     lighting: 'Lighting',
+    gp: 'General Purpose Outputs (5)',
     power: 'Power Monitor',
     schedule: 'Farm Schedule (45d Plan)',
     alarms: 'Alarm Management',
     events: 'Event History',
     settings: 'More Settings',
     diagnostics: 'Board Diagnostics',
+    relay: 'GPIO & Pin Matrix',
     help: 'Help / How to Use'
   };
   const MOBILE_STRIP_TABS = [
     ['overview', 'Overview'], ['climate', 'Temp/RH'], ['fans', 'Fans (16)'],
     ['ventilation', 'Air'], ['cooling_heating', 'Cool/Heat'], ['water', 'Water'],
-    ['feeders', 'Feeders'], ['lighting', 'Lights'], ['power', 'Power'],
+    ['feeders', 'Feeders'], ['lighting', 'Lights'], ['gp', 'GP Out'], ['relay', 'GPIO'], ['power', 'Power'],
     ['schedule', '45d Plan'], ['alarms', 'Alarms'], ['settings', 'More Set'],
     ['help', 'Help']
   ];
-  const FORM_TABS = ['settings', 'ventilation', 'climate', 'cooling_heating', 'water', 'feeders', 'lighting', 'autopilot', 'program', 'farm'];
-  const FEEDER_IDS = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5', 'feed_line6', 'feed_line7', 'feed_line8'];
+  const FORM_TABS = ['settings', 'ventilation', 'climate', 'cooling_heating', 'water', 'feeders', 'lighting', 'gp', 'autopilot', 'program', 'farm'];
+  const FEEDER_IDS = ['main_feeder', 'feed_line1', 'feed_line2', 'feed_line3', 'feed_line4', 'feed_line5'];
+  const GP_IDS = ['gp1', 'gp2', 'gp3', 'gp4', 'gp5'];
   let moreSettingsOpen = false;
   let schedShowExtraDays = true;
   let schedTableFilter = 'all';
@@ -1020,6 +1306,7 @@
   let valErrors = [];
   let valFieldErrors = {};
   let retryDelayMs = 2000;
+  let consecutivePollFailures = 0;
   let pollTimer = null;
   let lastEventFetchMs = 0;
   let lastPollOkMs = 0;
@@ -1036,9 +1323,10 @@
 
   function defaultSensorsCfg() {
     return [
-      { id: 'sensor1', name: 'Entrance', installed: true, include_in_avg: true, slave_addr: 1 },
-      { id: 'sensor2', name: 'Middle', installed: true, include_in_avg: true, slave_addr: 2 },
-      { id: 'sensor3', name: 'Rear', installed: true, include_in_avg: true, slave_addr: 3 }
+      { id: 'sensor1', name: 'RS485 1', type: 'rs485', installed: false, include_in_avg: true, slave_addr: 1 },
+      { id: 'sensor2', name: 'RS485 2', type: 'rs485', installed: false, include_in_avg: true, slave_addr: 2 },
+      { id: 'sensor3', name: 'RS485 3', type: 'rs485', installed: false, include_in_avg: true, slave_addr: 3 },
+      { id: 'sensor4', name: 'IIC1', type: 'i2c_sht30', installed: true, include_in_avg: true, slave_addr: 68 }
     ];
   }
 
@@ -1047,12 +1335,53 @@
     const raw = Array.isArray(sObj?.sensors) ? sObj.sensors : [];
     return def.map((d, idx) => {
       const r = raw.find((x) => x && x.id === d.id) || raw[idx] || {};
+      const inst = typeof r.installed === 'boolean' ? r.installed : d.installed;
       return {
         id: d.id,
-        name: d.name,
-        installed: r.installed !== false,
-        include_in_avg: r.installed === false ? false : (r.include_in_avg !== false),
+        name: r.name || d.name,
+        type: d.type,
+        installed: inst,
+        include_in_avg: inst ? (r.include_in_avg !== false) : false,
         slave_addr: Number.isFinite(Number(r.slave_addr)) ? Math.max(1, Math.min(247, Math.round(Number(r.slave_addr)))) : d.slave_addr
+      };
+    });
+  }
+
+  function defaultGpCfg() {
+    return GP_IDS.map((id, idx) => ({
+      id,
+      name: `GP Out ${idx + 1}`,
+      note: '',
+      mode: 'off',
+      manual_on: false,
+      timer_on_s: 60,
+      timer_off_s: 60,
+      timer_repeat: false,
+      schedule: []
+    }));
+  }
+
+  function normGpCfg(sObj) {
+    const def = defaultGpCfg();
+    const raw = Array.isArray(sObj?.gp) ? sObj.gp : [];
+    return def.map((d, idx) => {
+      const r = raw.find((x) => x && x.id === d.id) || raw[idx] || {};
+      const m = ['off', 'manual', 'timer', 'schedule'].includes(String(r.mode || '').toLowerCase())
+        ? String(r.mode).toLowerCase() : d.mode;
+      const sched = Array.isArray(r.schedule) ? r.schedule.slice(0, 4).map((w) => ({
+        on_min: Math.max(0, Math.min(1439, Math.round(Number(w?.on_min ?? 360)))),
+        off_min: Math.max(0, Math.min(1439, Math.round(Number(w?.off_min ?? 420))))
+      })) : [];
+      return {
+        id: d.id,
+        name: String(r.name || d.name).slice(0, 31),
+        note: String(r.note || '').slice(0, 63),
+        mode: m,
+        manual_on: !!r.manual_on,
+        timer_on_s: Math.max(1, Math.min(604800, Math.round(Number(r.timer_on_s ?? d.timer_on_s) || 60))),
+        timer_off_s: Math.max(0, Math.min(604800, Math.round(Number(r.timer_off_s ?? d.timer_off_s) || 0))),
+        timer_repeat: !!r.timer_repeat,
+        schedule: sched
       };
     });
   }
@@ -1089,7 +1418,7 @@
       alarm_sound: true,
       alarm_banner: true,
       alarm_auto_show: false,
-      sensor_labels: ['Entrance (Zone 1)', 'Middle (Zone 2)', 'Rear (Zone 3)'],
+      sensor_labels: ['RS485 1', 'RS485 2', 'RS485 3', 'IIC1'],
       hmi_refresh_ms: 2000,
       notes: ''
     };
@@ -1143,8 +1472,52 @@
   }
   $('#keyBtn').onclick = () => promptKey();
 
-  function isSim() { return ADAPTER.isDemo() || !!(state && state.io_backend === 'sim'); }
-  function simTag() { return isSim() ? '<span class="sim-tag">SIMULATED</span>' : ''; }
+  function isSim() { return ADAPTER.isDemo() || !!(state && (state.io_backend === 'sim' || state.operating_mode === 'SIMULATION')); }
+  function simTag() { return isSim() ? '<span class="sim-tag">SIMULATION</span>' : ''; }
+
+  function getOperatingModeInfo() {
+    if (!connected || !state || (ADAPTER.caps.isCloud && !ADAPTER.isDemo() && state.board_online === false)) {
+      const reason = ADAPTER.caps.isCloud && state && state.board_online === false
+        ? `Board offline in cloud sync (last sync ${fmtTs(state.last_report_ts)})`
+        : (lastErrKind === 'daemon_down'
+            ? 'Local HMI server reachable, but controller daemon is not responding'
+            : (lastErrKind === 'auth'
+                ? 'Controller authentication required (enter local access key)'
+                : 'Controller link offline — cannot read live board state'));
+      return { mode: 'HARDWARE DISCONNECTED', badgeCls: 'badge bad', bannerCls: 'banner sim-banner mode-bad', showBanner: true, reason };
+    }
+    if (isSim()) {
+      const reason = ADAPTER.isDemo()
+        ? 'Offline Demo simulation active (synthetic telemetry; no MYIR board or relays)'
+        : (state.operating_reason || 'Board daemon running in --sim mode (synthetic sensors & virtual IO; real hardware mode unavailable/disabled)');
+      return { mode: 'SIMULATION', badgeCls: 'badge sim', bannerCls: 'banner sim-banner', showBanner: true, reason };
+    }
+    const sens = state.sensor || {};
+    const alarms = Array.isArray(state.alarms) ? state.alarms : [];
+    const safeMode = state.operating_mode === 'SAFE MODE' || !!(state.estop && state.estop.tripped) || !!state.failsafe_settings || state.healthy === false;
+    if (safeMode) {
+      const reason = state.operating_reason || (state.estop && state.estop.tripped ? 'Hardware E-Stop open — failsafe outputs forced' : 'Controller in fail-safe / degraded hardware state');
+      return { mode: 'SAFE MODE', badgeCls: 'badge bad', bannerCls: 'banner sim-banner mode-bad', showBanner: true, reason };
+    }
+    const sensFault = state.operating_mode === 'SENSOR FAULT' || sens.valid === false || !!sens.selected_fault || alarms.some((a) => a.id === 'sensor_lost' || a.id === 'sensor_fault');
+    if (sensFault) {
+      const reason = state.operating_reason || (sens.valid === false ? 'All selected RS485 sensors faulted — fallback active' : 'Selected RS485 sensor fault detected');
+      return { mode: 'SENSOR FAULT', badgeCls: 'badge warn', bannerCls: 'banner sim-banner', showBanner: true, reason };
+    }
+    const confirmedBackend = state.io_backend && !['sim', 'cloud_sync', 'unknown', 'TODO_USER', 'none'].includes(String(state.io_backend));
+    const hwConfirmed = confirmedBackend && state.operating_mode === 'HARDWARE CONNECTED' && state.healthy !== false;
+    if (!hwConfirmed) {
+      const reason = state.operating_reason || 'Real FPGA / RS485 hardware not confirmed — do not treat readings as live hardware';
+      return { mode: 'HARDWARE DISCONNECTED', badgeCls: 'badge bad', bannerCls: 'banner sim-banner mode-bad', showBanner: true, reason };
+    }
+    return {
+      mode: 'HARDWARE CONNECTED',
+      badgeCls: 'badge ok',
+      bannerCls: 'banner sim-banner',
+      showBanner: false,
+      reason: state.operating_reason || 'Live FPGA AXI GPIO + RS485 Modbus hardware active'
+    };
+  }
 
   function activeUnit() {
     const p = (activeTab === 'settings' && draftProfile) ? draftProfile : savedProfile;
@@ -1363,7 +1736,8 @@
         [s0.manual_default_s, s1.manual_default_s],
         [s0.manual_max_s, s1.manual_max_s], [s0.retention_days, s1.retention_days],
         [p0.hmi_refresh_ms, p1.hmi_refresh_ms], [p0.notes, p1.notes]
-      ]
+      ],
+      GP: [[normGpCfg(s0), normGpCfg(s1)]]
     };
 
     Object.keys(catChecks).forEach((k) => {
@@ -1469,7 +1843,7 @@
     's.lights': ['Daily Lighting Windows', 'Fixed morning/evening clock times for shed lights in AUTO mode.', 'Controls day length so birds eat, rest, and grow consistently.', 'According to flock age lighting program.', 'Longer light hours (less bird rest).', 'Shorter light hours (less feeding time).', 'Time (HH:MM)', '06:00 to 22:00'],
     's.light_prog': ['Age Lighting Program', 'Changes daily light hours automatically as bird age increases.', 'Follows poultry management lighting steps without daily edits.', 'Set before flock placement per breed guide.', 'Birds get excessive light hours.', 'Birds miss expected dark rest.', 'Day + Time', 'From Day 7: 06:00–20:00'],
     'p.feeders': ['Feeder Installation & Controls', 'Separate Installed / Not Installed settings and Manual ON/OFF controls for Main Feeder + Feeder Lines 1–8.', 'Only Installed feeder channels appear in normal dashboard controls; Not Installed lines are hidden from normal use and locked OFF.', 'Mark unused feeder lines Not Installed in More Settings -> Feeders.', 'N/A', 'Not Installed lines cannot be turned ON.', 'Installed / ON / OFF', 'Main Feeder + Feeder Line 1..8'],
-    's.sensors': ['RS485 Temperature & Humidity Zones', 'Three Modbus RTU sensors: Entrance (sensor1), Middle (sensor2), Rear (sensor3). Each has Installed, Include in Average, and unique Slave Address (1..247).', 'Lets you exclude Entrance/Rear during brooding so control follows Middle only, while still viewing live readings.', 'Uncheck Include in Average on outer zones for day-old brooding.', 'Includes outer zone swings in control average.', 'Control follows Middle zone sensor.', 'Installed / Include / Slave Addr', 'Entrance=1, Middle=2, Rear=3'],
+    's.sensors': ['Zone Temperature & Humidity Sensors (3 RS485 + I2C SHT30)', 'Four sensor slots: Entrance (sensor1), Middle (sensor2), Rear (sensor3) over RS485 Modbus (default Not Installed) and Middle I2C SHT30 on /dev/i2c-0 @ 0x44 (default Installed).', 'Lets you monitor I2C SHT30 alone or mix RS485 + I2C sensors cleanly.', 'Keep SHT30 installed; add RS485 addresses 1..3 if wired.', 'Includes all installed+checked sensors in average.', 'Excludes unchecked zones from control average.', 'Installed / Include / Address', 'sensor4=I2C 0x44; sensor1..3=1..3'],
     'p.alarm_banner': ['Pinned Top Alarm Bar', 'Shows a bright red banner across the top whenever any alarm is active.', 'Alerts you immediately on any page.', 'Keep ON.', 'N/A', 'You might miss an alarm while viewing another page.', 'ON / OFF', 'ON'],
     'p.alarm_sound': ['Local Alarm Tone', 'Plays an offline warning beep in this browser when a new alarm occurs.', 'Gets attention while viewing dashboard nearby.', 'ON for attended screen, OFF if phone must stay silent.', 'N/A', 'Visual alerts only.', 'ON / OFF', 'ON'],
     'p.alarm_auto_show': ['Auto-Open Alarms Page', 'Jumps to Alarm Management automatically when a new alarm fires (unless editing settings).', 'Shows exact alarm cause faster.', 'Keep ON unless browsing logs uninterrupted.', 'N/A', 'Stay on current tab until you tap Alarms.', 'ON / OFF', 'ON'],
@@ -1844,13 +2218,14 @@
     const prof = savedProfile || defaultProfile();
     const meta = ADAPTER.getMeta();
 
+    const opMode = getOperatingModeInfo();
     $('#brandTitle').textContent = `${prof.farm_name} · ${prof.house_name}`;
     if (brandSub) {
       brandSub.textContent = ADAPTER.isDemo()
-        ? 'Offline Demo · SIMULATED Mode'
+        ? 'Offline Demo · SIMULATION Mode'
         : (ADAPTER.caps.isCloud
-            ? `Cloud Apps Script · Role ${String(meta.role || 'unknown').toUpperCase()}`
-            : (state ? `MYIR Zynq-7000 · ${isSim() ? 'SIM Mode' : 'HW Mode'}` : 'MYIR MYD-Y7Z020 · Local HMI'));
+            ? `Cloud Apps Script · ${opMode.mode} · Role ${String(meta.role || 'unknown').toUpperCase()}`
+            : `MYIR Zynq-7000 · ${opMode.mode}`);
     }
     if (envBadge) {
       const eb = ADAPTER.getEnvBadge();
@@ -1945,11 +2320,19 @@
       scadaLed.className = 'led bad';
     }
 
-    const sim = isSim();
-    simBadge.hidden = !sim;
-    simBanner.hidden = !sim;
-    if (simBanner && ADAPTER.isDemo()) {
-      simBanner.textContent = 'OFFLINE DEMO MODE — Simulated data only (no Google Apps Script or MYIR board connected)';
+    const opInfo = getOperatingModeInfo();
+    if (simBadge) {
+      simBadge.hidden = false;
+      simBadge.textContent = opInfo.mode;
+      simBadge.className = opInfo.badgeCls;
+      simBadge.title = opInfo.reason;
+    }
+    if (simBanner) {
+      simBanner.hidden = !opInfo.showBanner;
+      simBanner.className = opInfo.bannerCls;
+      if (opInfo.showBanner) {
+        simBanner.textContent = `${opInfo.mode} — ${opInfo.reason}`;
+      }
     }
     const clockStr = state && state.ts_ist
       ? `${state.ts_ist} IST`
@@ -2559,12 +2942,14 @@
     const heaterMasks = masks.filter((m) => m.output === 'heater');
 
     const sensorsList = (sensor.sensors || []).map((x, idx) => {
-      const lbl = prof.sensor_labels[idx] || x.name || x.id;
+      const isSht = idx === 3 || x.id === 'sensor4';
+      const lbl = prof.sensor_labels[idx] || x.name || (isSht ? 'Middle (I2C SHT30)' : x.id);
+      const busLbl = isSht ? 'I2C 0x44' : `#${esc(x.slave_addr ?? idx + 1)}`;
       const stLbl = x.installed === false ? 'NOT INSTALLED' : (x.fault ? (x.comm_status || 'FAULT') : (x.included_in_calc ? 'IN AVG' : 'EXCLUDED'));
       const valCls = x.installed === false ? 'mut' : (x.valid ? (x.included_in_calc ? 'ok' : 'mut') : 'bad');
       return `
         <div class="interlock-row">
-          <span><b>${esc(lbl)}</b> <span class="mut">(#${esc(x.slave_addr ?? idx + 1)} · ${esc(stLbl)})</span></span>
+          <span><b>${esc(lbl)}</b> <span class="mut">(${busLbl} · ${esc(stLbl)})</span></span>
           <span class="mono ${valCls}">${x.valid ? `${esc(fmtTemp(x.temp))} · ${x.rh != null ? esc(x.rh) + '%RH' : '—'}` : esc(stLbl)}</span>
         </div>
       `;
@@ -2596,8 +2981,9 @@
     const heaterHoldByPad = !!cfg?.heater_enable && !!pad.on;
     const heaterHoldByFans = !!cfg?.heater_enable && !pad.on && fansOn > heaterMaxFans;
     const heaterTileCls = !boardLive ? '' : (heaterFault ? 'is-bad' : (heater.on ? 'is-heat' : ''));
-    const heaterStateLbl = !boardLive ? 'Offline' : (heaterFault ? 'Heater Fault (Alarm)' : (heater.on ? 'ON · Heating Shed' : (!cfg?.heater_enable ? 'OFF (Not Used)' : (heaterHoldByPad ? 'Standby · Pad Active' : (heaterHoldByFans ? 'Safe Hold · Fans Cooling' : 'OFF · Ready')))));
-    const heaterSubLbl = !boardLive ? 'Waiting for board link' : (heaterFault ? 'Check heater hardware & alarms' : (!cfg?.heater_enable ? 'Disabled in settings · No fault' : (heaterHoldByFans ? `Auto hold while >${heaterMaxFans} fan(s) run` : `Allowed up to ${heaterMaxFans} fan(s)`)));
+    const heaterModeTxt = heater.mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
+    const heaterStateLbl = !boardLive ? 'Offline' : (s.estop?.tripped ? 'OFF · E-Stop Active' : (heaterFault ? 'Heater Fault (Alarm)' : (heater.on ? `ON · Heating (${heaterModeTxt})` : (heater.mode === 'MANUAL' ? 'OFF (Manual)' : (!cfg?.heater_enable ? 'OFF (Not Used)' : (heaterHoldByPad ? 'Standby · Pad Active' : (heaterHoldByFans ? 'Safe Hold · Fans Cooling' : 'OFF · Ready')))))));
+    const heaterSubLbl = !boardLive ? 'Waiting for board link' : (s.estop?.tripped ? 'Emergency Stop open — output forced OFF' : (heaterFault ? 'Check heater thermal cut-out & alarms' : (heater.mode === 'MANUAL' ? `Mode: MANUAL · ${heater.reason || 'manual'}` : (!cfg?.heater_enable ? 'Disabled in settings · No fault' : (heaterHoldByFans ? `Auto hold while >${heaterMaxFans} fan(s) run` : `Mode: AUTO · Up to ${heaterMaxFans} fan(s)`)))));
 
     const pwrFb = getPowerFeedback(power, boardLive);
     const pwrFault = pwrFb.fault;
@@ -2637,6 +3023,10 @@
       healthKind = 'off';
       healthHeadline = 'CONTROLLER LINK DISCONNECTED';
       healthDetail = 'Cannot reach the MYIR board right now. Automatic board safety controls keep running independently.';
+    } else if (s.estop?.tripped) {
+      healthKind = 'crit';
+      healthHeadline = 'EMERGENCY STOP ACTIVE — OUTPUTS FORCED SAFE';
+      healthDetail = 'Hardware E-Stop circuit (estop_ok) is open. Heater, feeders, pad, fogger, rooftop cooling, and lights are held OFF.';
     } else if (hasCritAlarm) {
       healthKind = 'crit';
       healthHeadline = `URGENT ATTENTION NEEDED (${alarms.length} ALARM${alarms.length > 1 ? 'S' : ''})`;
@@ -2724,7 +3114,21 @@
           <div class="card-hdr"><h3>House Temperature${simTag()}</h3><div style="display:flex;align-items:center;gap:6px">${aboutBtn('s.target_c', 'House Temperature Goal', uLabel())}<span class="badge ${sensor.selected_fault ? 'warn' : (sensor.valid ? 'ok' : 'bad')}">${!sensor.valid ? 'FALLBACK' : (sensor.selected_fault ? 'PARTIAL FAULT' : 'SENSOR OK')}</span></div></div>
           ${arcGaugeSvg(dispTemp, minDisp, maxDisp, uLabel(), dispTgt, 'var(--heat)', 'Temperature')}
           <div class="mut" style="text-align:center">Goal: <b>${s.target_c != null ? esc(fmtTemp(s.target_c)) : '—'}</b>${rhShifted ? ` → Eff: <b>${esc(fmtTemp(effTargetC))}</b>` : ''} · ${esc(comfortTxt)}</div>
-          <div class="mut" style="text-align:center;font-size:11.5px;margin-top:4px">Included: <b>${(sensor.included_sensors || []).length ? esc((sensor.included_sensors || []).map((id) => { const idx = ['sensor1', 'sensor2', 'sensor3'].indexOf(id); return (idx >= 0 && prof.sensor_labels[idx]) ? prof.sensor_labels[idx] : id; }).join(', ')) : 'None'}</b></div>
+          ${(() => {
+            const sIds = ['sensor1', 'sensor2', 'sensor3', 'sensor4'];
+            const lblFor = (id) => {
+              const i = sIds.indexOf(id);
+              const liveS = (sensor.sensors || []).find((z) => z && z.id === id);
+              return (i >= 0 && prof.sensor_labels[i]) ? prof.sensor_labels[i] : (liveS?.name || id);
+            };
+            const instIds = (Array.isArray(sensor.installed_sensors) && sensor.installed_sensors.length)
+              ? sensor.installed_sensors
+              : (sensor.sensors || []).filter((z) => z && z.installed !== false).map((z) => z.id);
+            const incIds = Array.isArray(sensor.included_sensors)
+              ? sensor.included_sensors
+              : (sensor.sensors || []).filter((z) => z && z.installed !== false && (z.included_in_calc || z.include_in_avg)).map((z) => z.id);
+            return `<div class="mut" style="text-align:center;font-size:11.5px;margin-top:4px">Installed: <b>${instIds.length ? esc(instIds.map(lblFor).join(', ')) : 'None'}</b> · In Avg: <b>${incIds.length ? esc(incIds.map(lblFor).join(', ')) : 'None'}</b></div>`;
+          })()}
         </div>
 
         <div class="card">
@@ -2845,7 +3249,7 @@
 
         <div class="card">
           <div class="card-hdr">
-            <h3>Shed Lighting &amp; Manual Feeders (${installedFeeders.length}/9 Installed)${simTag()}</h3>
+            <h3>Shed Lighting &amp; Manual Feeders (${installedFeeders.length}/6 Installed)${simTag()}</h3>
             <div style="display:flex;align-items:center;gap:6px">${aboutBtn('p.feeders', 'Lighting & Feeders', 'Manual / Auto')}<span class="badge ${lights.on ? 'warn' : ''}">${lights.on ? 'LIGHT ON' : 'LIGHT OFF'}</span></div>
           </div>
           <div class="interlock-row"><span>Lighting Status</span><span class="mono">${esc(lights.mode || 'AUTO')} · ${lights.on ? 'ON' : 'OFF'}</span></div>
@@ -2863,6 +3267,20 @@
           <div class="kpi-chips" style="margin-top:8px">${maskSummary}</div>
         </div>
       </div>
+
+      ${(() => {
+        const gpItems = Array.isArray(s.gp?.items) ? s.gp.items : [];
+        const gpOnCnt = gpItems.filter((g) => g.on).length;
+        return `
+          <div class="card" style="margin-top:10px">
+            <div class="card-hdr">
+              <h3>General Purpose Outputs (GP OUT 1–5)${simTag()}</h3>
+              <div style="display:flex;align-items:center;gap:6px"><span class="badge ${gpOnCnt ? 'sw-on' : 'sw-off'}">${s.gp?.enabled ? `${gpOnCnt} / 5 ON` : 'DISABLED'}</span><button type="button" data-jump-tab="gp">Manage GP Out</button></div>
+            </div>
+            <div class="kpi-chips">${gpItems.map((g) => `<span class="chip ${g.on ? 'ok' : ''}">${esc(g.name || g.id)}: ${g.on ? 'ON' : 'OFF'} (${esc(String(g.mode || 'off').toUpperCase())}${g.remaining_s ? ' ' + esc(fmtDur(g.remaining_s)) : ''})</span>`).join('') || '<span class="mut">No GP telemetry</span>'}</div>
+          </div>
+        `;
+      })()}
 
       <div class="card" style="margin-top:10px">
         <div class="card-hdr"><h3>Temperature &amp; Humidity Trend (Local Offline)${simTag()}</h3><span class="mut">${trendPoints.length} / ${TREND_MAX} samples</span></div>
@@ -3054,7 +3472,7 @@
     const p = draftProfile;
     const disabled = !connected || busy || !ADAPTER.canControl() ? 'disabled' : '';
     if (!feeders.enabled) {
-      return `<div class="card"><h3>Feeding System (9)${simTag()}</h3><p class="badge sw-disabled">NOT AVAILABLE</p><p class="mut">Feeder channels are not enabled on this controller map.</p></div>`;
+      return `<div class="card"><h3>Feeding System (6)${simTag()}</h3><p class="badge sw-disabled">NOT AVAILABLE</p><p class="mut">Feeder channels are not enabled on this controller map.</p></div>`;
     }
     const itemsArr = feeders.items || [];
     const boardLive = !!connected && (!ADAPTER.caps.isCloud || ADAPTER.isDemo() || state?.board_online !== false);
@@ -3064,7 +3482,7 @@
       return { ...f, idx, meta, installed: inst };
     });
     const mainItem = enriched[0];
-    const lineItems = enriched.slice(1, 9);
+    const lineItems = enriched.slice(1, 6);
     const installedLines = lineItems.filter((l) => l.installed);
 
     const renderOneFeederCard = (f, roleHint) => {
@@ -3151,11 +3569,11 @@
     return `
       <div class="scada-hero">
         <div>
-          <div style="font-size:16px;font-weight:700">Manual Feeders — Main Feeder &amp; Lines 1–8${simTag()}</div>
-          <div class="mut">Showing installed feeders only (${(mainItem?.installed ? 1 : 0) + installedLines.length} of 9 installed). Manual ON/OFF with confirmation; no automatic timers.</div>
+          <div style="font-size:16px;font-weight:700">Manual Feeders — Main Feeder &amp; Lines 1–5${simTag()}</div>
+          <div class="mut">Showing installed feeders only (${(mainItem?.installed ? 1 : 0) + installedLines.length} of 6 installed). Manual ON/OFF with confirmation; no automatic timers.</div>
         </div>
         <div class="row" style="margin-top:0">
-          ${aboutBtn('p.feeders', 'Manual Feeders (Main + Lines 1–8)', 'Manual ON/OFF')}
+          ${aboutBtn('p.feeders', 'Manual Feeders (Main + Lines 1–5)', 'Manual ON/OFF')}
           <button type="button" id="refreshEventsBtn" ${disabled}>Refresh Logs</button>
         </div>
       </div>
@@ -3171,7 +3589,7 @@
 
       <div class="feeder-split">
         <div>${mainItem?.installed ? renderOneFeederCard(mainItem, 'Main Supply Auger') : '<div class="card"><div class="mut">Main Feeder is marked <b>Not Installed</b>. Enable it below or in Settings &rarr; Feeders.</div></div>'}</div>
-        <div class="grid">${installedLines.map((l) => renderOneFeederCard(l, `Inside Shed Feeder Line ${l.idx}`)).join('') || '<div class="card"><div class="mut">No Feeder Lines (1–8) are marked Installed.</div></div>'}</div>
+        <div class="grid">${installedLines.map((l) => renderOneFeederCard(l, `Inside Shed Feeder Line ${l.idx}`)).join('') || '<div class="card"><div class="mut">No Feeder Lines (1–5) are marked Installed.</div></div>'}</div>
       </div>
 
       ${feederCfgHtml}
@@ -3194,6 +3612,7 @@
     fan_fail_suspect: 'Airflow/tach feedback mismatch suspected while fan commanded ON.',
     pad_hw_fault: 'Cooling pad sump/water tank fault detected — pad locked OFF.',
     heater_hw_fault: 'Heater thermal/interlock fault detected — heater locked OFF.',
+    estop_active: 'Hardware Emergency Stop circuit (estop_ok) is open — controlled outputs forced safe.',
     clock_unsynced: 'Board clock is running local/unsynced; verify RTC/NTP.',
     watchdog: 'Controller daemon watchdog supervision event.'
   };
@@ -3282,11 +3701,12 @@
 
     const sensorZones = (sensor.sensors || []).map((z, idx) => {
       const lbl = (prof.sensor_labels && prof.sensor_labels[idx]) || z.name || `Sensor ${idx + 1}`;
+      const busTag = idx === 3 ? 'I2C 0x44 · /dev/i2c-0' : `RS485 #${esc(z.slave_addr ?? idx + 1)}`;
       const tag = z.installed === false ? 'NOT INSTALLED' : (z.fault ? (z.comm_status || 'FAULT') : (z.included_in_calc ? 'INCLUDED' : 'EXCLUDED'));
       const cls = z.installed === false ? 'mut' : (z.fault ? 'bad' : (z.included_in_calc ? 'ok' : 'mut'));
       return `
         <div class="interlock-row">
-          <span><b>${esc(lbl)}</b> <span class="mut">(#${esc(z.slave_addr ?? idx + 1)} · ${esc(tag)})</span></span>
+          <span><b>${esc(lbl)}</b> <span class="mut">(${busTag} · ${esc(tag)})</span></span>
           <span class="mono ${cls}">${z.valid ? `${esc(fmtTemp(z.temp ?? z.temp_c))} · ${z.rh != null ? `${esc(z.rh)} %RH` : 'RH N/A'}` : esc(tag)}</span>
         </div>
       `;
@@ -3341,13 +3761,15 @@
         <div class="card">
           <div class="card-hdr"><h3>HVAC, Lighting, Feeders &amp; Power Inputs</h3><span class="mut">Readback</span></div>
           <div class="interlock-row"><span>Cooling Pad Pump</span><span class="badge ${pad.on ? 'sw-on' : 'sw-off'}">${pad.on ? 'ON' : 'OFF'} (${esc(pad.reason || 'idle')})</span></div>
-          <div class="interlock-row"><span>Fogger System (Bit 30)</span><span class="badge ${s.fogger?.on ? 'info' : 'sw-off'}">${s.fogger?.on ? 'ON' : 'OFF'} (${esc(s.fogger?.mode || 'AUTO')} · ${esc(s.fogger?.reason || 'idle')})</span></div>
-          <div class="interlock-row"><span>Rooftop Cooling (Bit 31)</span><span class="badge ${s.rooftop_cooling?.on ? 'info' : 'sw-off'}">${s.rooftop_cooling?.on ? 'ON' : 'OFF'} (${esc(s.rooftop_cooling?.mode || 'AUTO')} · ${esc(s.rooftop_cooling?.reason || 'idle')})</span></div>
-          <div class="interlock-row"><span>Heater Output</span><span class="badge ${heater.on ? 'warn' : 'sw-off'}">${heater.on ? 'ON' : 'OFF'}</span></div>
+          <div class="interlock-row"><span>Heater Output (Bit 19)</span><span class="badge ${heater.on ? 'warn' : 'sw-off'}">${heater.on ? 'ON' : 'OFF'} (${esc(heater.mode || 'AUTO')} · ${esc(heater.reason || 'standby')})</span></div>
+          <div class="interlock-row"><span>Emergency Stop (estop_ok)</span><span class="badge ${s.estop?.tripped ? 'bad' : (s.estop?.monitored ? 'ok' : 'mut')}">${s.estop?.tripped ? 'TRIPPED (OPEN)' : (s.estop?.monitored ? 'OK (CLOSED)' : 'NOT MONITORED')}</span></div>
           <div class="interlock-row"><span>House Lighting</span><span class="badge ${lights.on ? 'warn' : 'sw-off'}">${lights.on ? 'ON' : 'OFF'} (${esc(lights.mode || 'AUTO')})</span></div>
           <div class="interlock-row"><span>Alarm Relay / Buzzer</span><span class="mono">Relay ${s.alarm_relay ? 'ACTIVE' : 'CLEAR'} · Buzzer ${s.buzzer?.on ? 'ON' : 'off'}</span></div>
           <div class="interlock-row"><span>Main/EB &amp; Generator Inputs</span><span class="mono">${power.enabled ? `EB: ${pwrFbM.ebAvail ? 'Available' : 'Lost'} · Gen: ${pwrFbM.genAvail ? 'Available' : 'Off'}` : 'NOT IN MAP'}</span></div>
           ${feederOutputs}
+          <div class="interlock-row"><span>Fogger System (Bit 27)</span><span class="badge ${s.fogger?.on ? 'info' : 'sw-off'}">${s.fogger?.on ? 'ON' : 'OFF'} (${esc(s.fogger?.mode || 'AUTO')} · ${esc(s.fogger?.reason || 'idle')})</span></div>
+          <div class="interlock-row"><span>Rooftop Cooling (Bit 28)</span><span class="badge ${s.rooftop_cooling?.on ? 'info' : 'sw-off'}">${s.rooftop_cooling?.on ? 'ON' : 'OFF'} (${esc(s.rooftop_cooling?.mode || 'AUTO')} · ${esc(s.rooftop_cooling?.reason || 'idle')})</span></div>
+          ${(s.gp?.items || []).map((g, gi) => `<div class="interlock-row"><span>${esc(g.name || g.id)} (GP ${gi + 1})</span><span class="badge ${g.on ? 'sw-on' : 'sw-off'}">${g.on ? 'ON' : 'OFF'} (${esc(String(g.mode || 'off').toUpperCase())}${g.remaining_s ? ' · ' + esc(fmtDur(g.remaining_s)) : ''})</span></div>`).join('')}
         </div>
       </div>
 
@@ -3491,25 +3913,37 @@
       ${(() => {
         s.sensors = normSensorsCfg(s);
         const liveSensors = Array.isArray(sensor.sensors) ? sensor.sensors : [];
-        const incList = (sensor.included_sensors || []).map((id) => {
-          const i = ['sensor1', 'sensor2', 'sensor3'].indexOf(id);
-          return (i >= 0 && p.sensor_labels?.[i]) ? p.sensor_labels[i] : id;
+        const sTopNames = ['RS485 1', 'RS485 2', 'RS485 3', 'IIC1'];
+        const sSubZones = ['Entrance', 'Middle', 'Rear', 'Middle SHT30'];
+        const sLblById = (id, fb) => {
+          const i = ['sensor1', 'sensor2', 'sensor3', 'sensor4'].indexOf(id);
+          return i >= 0 ? sTopNames[i] : (fb || id);
+        };
+        const instList = s.sensors.filter((x) => x.installed).map((x) => sLblById(x.id, x.name));
+        const incList = (Array.isArray(sensor.included_sensors) && sensor.included_sensors.length
+          ? sensor.included_sensors
+          : s.sensors.filter((x) => x.installed && x.include_in_avg).map((x) => x.id)
+        ).map((id) => {
+          const cfgMatch = s.sensors.find((x) => x.id === id);
+          return sLblById(id, cfgMatch?.name);
         });
         const zCards = s.sensors.map((cfgS, idx) => {
-          const live = liveSensors[idx] || {};
+          const live = liveSensors.find((x) => x && x.id === cfgS.id) || liveSensors[idx] || {};
+          const topNm = sTopNames[idx] || cfgS.name;
+          const subLbl = idx === 3 ? `${sSubZones[idx]} · I2C 0x44 (/dev/i2c-0)` : `${sSubZones[idx]} · Modbus Slave #${esc(cfgS.slave_addr)}`;
           const cSt = live.comm_status || (cfgS.installed ? (cfgS.include_in_avg ? 'OK' : 'EXCLUDED') : 'NOT_INSTALLED');
           const bCls = !cfgS.installed ? 'sw-disabled' : (live.fault ? 'sw-fault' : (live.included_in_calc ? 'sw-on' : 'sw-off'));
           return `
             <div class="card" style="border-left:4px solid ${!cfgS.installed ? 'var(--bd)' : (live.fault ? 'var(--bad)' : (cfgS.include_in_avg ? 'var(--ok)' : 'var(--bd-hi)'))}">
               <div class="card-hdr">
-                <b>${esc(p.sensor_labels?.[idx] || cfgS.name)} (<code>${esc(cfgS.id)}</code>)</b>
+                <b>${esc(topNm)} (<code>${esc(cfgS.id)}</code>)</b>
                 <span class="badge ${bCls}">${esc(cSt)}</span>
               </div>
               <div class="big ${live.valid ? 'ok' : (cfgS.installed && live.fault ? 'bad' : '')}" style="font-size:20px">
                 ${live.valid ? `${esc(fmtTemp(live.temp))} · ${live.rh != null ? esc(live.rh) + '%RH' : '—'}` : esc(cSt)}
               </div>
               <div class="mut" style="font-size:11.5px;margin-top:4px">
-                Modbus Slave #${esc(cfgS.slave_addr)}${live.fault_reason ? ` · Fault: ${esc(live.fault_reason)}` : ''}
+                ${subLbl}${live.fault_reason ? ` · Fault: ${esc(live.fault_reason)}` : ''}
               </div>
               <div class="row" style="margin-top:8px">
                 <label class="chk" style="min-height:32px;padding:4px 8px"><input type="checkbox" data-scfg-inst="${idx}" ${cfgS.installed ? 'checked' : ''}><span>Installed</span></label>
@@ -3521,7 +3955,7 @@
         return `
           <section class="card sec-card" style="margin-bottom:10px">
             <div class="sec-head">
-              <div style="display:flex;align-items:center;gap:8px"><h2>3 RS485 Zone Sensors (Brooding &amp; Averaging)</h2>${aboutBtn('s.sensors', '3 RS485 Zone Sensors', 'Entrance / Middle / Rear')}</div>
+              <div style="display:flex;align-items:center;gap:8px"><h2>4 Shed Sensors (RS485 1, RS485 2, RS485 3 &amp; IIC1)</h2>${aboutBtn('s.sensors', '4 Climate Zone Sensors', 'RS485 1..3 + IIC1')}</div>
               <div class="row" style="margin-top:0">
                 <button type="button" id="presetSensorsAllBtn">All Installed</button>
                 <button type="button" id="presetSensorsBroodBtn">Brooding: Middle Only</button>
@@ -3531,7 +3965,8 @@
             ${!sensor.valid ? '<div class="err-box" style="margin-bottom:8px"><b>0 Selected Sensors Valid:</b> Controller is in Safe Fallback ventilation until at least one selected sensor recovers.</div>' : ''}
             <div class="kpi-chips" style="margin-bottom:10px">
               <span class="chip ${sensor.valid ? 'ok' : 'bad'}">Average Output: ${sensor.valid ? `${esc(fmtTemp(sensor.temp))} · ${sensor.rh != null ? esc(sensor.rh) + ' %RH' : '—'}` : 'FALLBACK (0 valid)'}</span>
-              <span class="chip info">Included in Avg: ${incList.length ? esc(incList.join(', ')) : 'None'}</span>
+              <span class="chip ok">Installed (${instList.length}): ${instList.length ? esc(instList.join(', ')) : 'None'}</span>
+              <span class="chip info">Included in Avg (${incList.length}): ${incList.length ? esc(incList.join(', ')) : 'None'}</span>
             </div>
             <div class="grid">${zCards}</div>
           </section>
@@ -3640,8 +4075,15 @@
 
       <section class="card sec-card">
         <div class="sec-head">
-          <div style="display:flex;align-items:center;gap:10px">${heaterSvg(heater.on, s.heater_enable, heaterFault, boardLive)}<div><h2>Heating &amp; Brooding Control (Always Visible)</h2><span class="mut">Safety rule: held off if Cooling Pad ON or &gt; ${esc(s.heater_max_fans)} fan(s) running</span></div></div>
-          <span class="badge ${heater.on ? 'warn' : ''}">${heater.on ? 'ON' : (s.heater_enable ? 'STANDBY' : 'DISABLED')}</span>
+          <div style="display:flex;align-items:center;gap:10px">${heaterSvg(heater.on, s.heater_enable, heaterFault, boardLive)}<div><h2>Heating &amp; Brooding Control (GPIO Bit 19 · Always Visible)</h2><span class="mut">Mode: <b>${esc(heater.mode || 'AUTO')}</b> · Status: ${esc(heater.reason || 'standby')} · Safety rule: held off if Cooling Pad ON or &gt; ${esc(s.heater_max_fans)} fan(s) running</span></div></div>
+          <span class="badge ${heater.on ? 'warn' : ''}">${heater.on ? 'ON' : (heater.mode === 'MANUAL' ? 'MANUAL OFF' : (s.heater_enable ? 'STANDBY' : 'DISABLED'))}</span>
+        </div>
+        <div class="op-ctrl-row">
+          <b>Heater Mode &amp; Manual Control:</b>
+          <button type="button" class="${heater.mode !== 'MANUAL' ? 'act' : ''}" data-heater-cmd="AUTO" ${!connected || busy || !ADAPTER.canControl() ? 'disabled' : ''}>AUTO</button>
+          <button type="button" class="${heater.mode === 'MANUAL' && heater.on ? 'okb' : ''}" data-heater-cmd="ON" ${!connected || busy || !ADAPTER.canControl() ? 'disabled' : ''}>MANUAL ON</button>
+          <button type="button" class="${heater.mode === 'MANUAL' && !heater.on ? 'dng' : ''}" data-heater-cmd="OFF" ${!connected || busy || !ADAPTER.canControl() ? 'disabled' : ''}>MANUAL OFF</button>
+          ${aboutBtn('s.heater_enable', 'Heater AUTO/MANUAL Control', 'AUTO / ON / OFF')}
         </div>
         <div class="form-grid">
           ${fieldBool('s.heater_enable', 'Allow Shed Heater Operation', s.heater_enable, 'Master brooder/heater switch')}
@@ -3856,6 +4298,133 @@
     `;
   }
 
+  function renderGpCardsHtml(s, p) {
+    s.gp = normGpCfg(s);
+    const liveGp = Array.isArray(state?.gp?.items) ? state.gp.items : [];
+    const disabled = !connected || busy || !ADAPTER.canControl() ? 'disabled' : '';
+    const gpEnabled = state?.gp?.enabled !== false;
+    return s.gp.map((g, idx) => {
+      const lv = liveGp[idx] || {};
+      const isOn = !!lv.on && gpEnabled;
+      const pend = pendingOps.has(g.id);
+      const badgeCls = pend ? 'sw-loading' : (!gpEnabled ? 'sw-disabled' : (isOn ? 'sw-on' : 'sw-off'));
+      const badgeTxt = pend ? 'UPDATING…' : (!gpEnabled ? 'DISABLED' : (isOn ? 'ON' : 'OFF'));
+      const pinNote = [
+        'Bit 29 · B20 (D15 · Row 15)',
+        'Bit 30 · E17 (D17 · Row 16)',
+        'Bit 31 · D18 (D18 · Row 17)',
+        'Ch2 Bit 0 · B19 (D19 · Row 18)',
+        'Ch2 Bit 1 · A20 (D20 · Row 19)'
+      ][idx] || '';
+      const winRows = (g.schedule || []).map((w, wi) => `
+        <div class="tbl-row">
+          <div class="fld"><label>Win ${wi + 1} ON</label><input type="time" data-gp-won="${idx}:${wi}" value="${minToHHMM(w.on_min)}"></div>
+          <div class="fld"><label>Win ${wi + 1} OFF</label><input type="time" data-gp-woff="${idx}:${wi}" value="${minToHHMM(w.off_min)}"></div>
+          <div><button type="button" class="dng" data-gp-delw="${idx}:${wi}">Remove</button></div>
+        </div>
+      `).join('');
+      return `
+        <div class="card" style="border-left:4px solid ${isOn ? 'var(--ok)' : 'var(--bd)'}">
+          <div class="card-hdr">
+            <div>
+              <b>${esc(g.name || `GP Out ${idx + 1}`)}</b> <span class="mut mono">(<code>${esc(g.id)}</code> · ${pinNote})</span>
+              ${g.note ? `<div class="mut">${esc(g.note)}</div>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="badge ${badgeCls}">${badgeTxt}${lv.remaining_s ? ` · ${esc(fmtDur(lv.remaining_s))}` : ''}</span>
+            </div>
+          </div>
+          <div class="mut" style="font-size:12px;margin-bottom:8px">
+            Live Status: <b>${esc(String(lv.mode || g.mode).toUpperCase())}</b> · ${esc(lv.reason || 'off')}
+          </div>
+          <div class="row" style="margin-top:0;margin-bottom:8px">
+            <button type="button" class="${isOn && lv.mode === 'manual' ? 'okb' : 'pri'}" data-gp-cmd="${esc(g.id)}" data-gp-val="ON" ${disabled}>Manual ON</button>
+            <button type="button" class="${!isOn && lv.mode === 'off' ? 'act' : ''}" data-gp-cmd="${esc(g.id)}" data-gp-val="OFF" ${disabled}>Turn OFF</button>
+            <button type="button" data-gp-cmd="${esc(g.id)}" data-gp-val="TIMER" ${disabled}>Run Timer</button>
+            <button type="button" data-gp-cmd="${esc(g.id)}" data-gp-val="SCHEDULE" ${disabled}>Run Schedule</button>
+          </div>
+          <div class="form-grid">
+            <div class="${fCls(`s.gp.${idx}.name`)}" data-fpath="s.gp.${idx}.name">
+              <div class="fld-label-row"><label>Output Name</label></div>
+              <input type="text" data-gp-fld="${idx}:name" maxlength="31" value="${esc(g.name)}">
+              ${fErrHtml(`s.gp.${idx}.name`)}
+            </div>
+            <div class="fld">
+              <div class="fld-label-row"><label>Operator Note</label></div>
+              <input type="text" data-gp-fld="${idx}:note" maxlength="63" value="${esc(g.note)}">
+            </div>
+            <div class="fld">
+              <div class="fld-label-row"><label>Saved Control Mode</label></div>
+              <select data-gp-fld="${idx}:mode">
+                <option value="off" ${g.mode === 'off' ? 'selected' : ''}>Off (Disabled)</option>
+                <option value="manual" ${g.mode === 'manual' ? 'selected' : ''}>1. Manual ON/OFF</option>
+                <option value="timer" ${g.mode === 'timer' ? 'selected' : ''}>2. Timer (Countdown / Repeat)</option>
+                <option value="schedule" ${g.mode === 'schedule' ? 'selected' : ''}>3. Schedule (Daily Windows)</option>
+              </select>
+            </div>
+            ${g.mode === 'manual' ? `
+              <div class="fld">
+                <div class="fld-label-row"><label>Manual Target State</label></div>
+                <label class="chk"><input type="checkbox" data-gp-fld="${idx}:manual_on" ${g.manual_on ? 'checked' : ''}><span>${g.manual_on ? 'Manual ON' : 'Manual OFF'}</span></label>
+              </div>
+            ` : ''}
+            ${g.mode === 'timer' ? `
+              <div class="fld">
+                <div class="fld-label-row"><label>Timer ON Duration (s)</label></div>
+                <input type="number" data-gp-fld="${idx}:timer_on_s" min="1" max="604800" step="1" value="${esc(g.timer_on_s)}">
+              </div>
+              <div class="fld">
+                <div class="fld-label-row"><label>Timer OFF Duration (s)</label></div>
+                <input type="number" data-gp-fld="${idx}:timer_off_s" min="0" max="604800" step="1" value="${esc(g.timer_off_s)}" ${g.timer_repeat ? '' : 'disabled'}>
+              </div>
+              <div class="fld">
+                <div class="fld-label-row"><label>Repeat Cycle</label></div>
+                <label class="chk"><input type="checkbox" data-gp-fld="${idx}:timer_repeat" ${g.timer_repeat ? 'checked' : ''}><span>Repeat ON/OFF Continuously</span></label>
+              </div>
+            ` : ''}
+          </div>
+          ${g.mode === 'schedule' ? `
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">
+              <div class="row" style="margin-top:0;justify-content:space-between">
+                <b>Daily Time Windows (${(g.schedule || []).length}/4)</b>
+                <button type="button" data-gp-addw="${idx}" ${(g.schedule || []).length >= 4 ? 'disabled' : ''}>+ Add Window</button>
+              </div>
+              <div style="margin-top:6px">${winRows || '<div class="mut">No schedule windows configured. Add a daily HH:MM ON/OFF window.</div>'}</div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderGp() {
+    if (!draftSettings || !draftProfile) return '<div class="card"><h3>Loading General Purpose Outputs…</h3></div>';
+    if (draftSettings.uninitialized) return uninitCloudNotice('General Purpose Outputs (GP OUT 1–5)');
+    const s = draftSettings;
+    const p = draftProfile;
+    const catDiffs = computeCategoryDiffs();
+    return `
+      <div class="scada-hero">
+        <div>
+          <div style="font-size:16px;font-weight:700">General Purpose Relay Settings (GP OUT 1–5)${simTag()}</div>
+          <div class="mut">Grouped auxiliary relays (D15, D17–D20 Outer). Each channel supports Name + Note, 1. Manual ON/OFF, 2. Timer / Repeat Cycle, and 3. Daily Schedule Windows. Hardware E-Stop forces all OFF.</div>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button type="button" data-jump-tab="relay">Open GPIO &amp; Pin Map</button>
+        </div>
+      </div>
+      ${valErrors.length ? `<div class="err-box"><b>Fix validation errors:</b><ul style="margin:6px 0 0 18px;padding:0">${valErrors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+      <section class="card sec-card">
+        <div class="sec-head">
+          <h2>5 General Purpose Relay Channels</h2>
+          <span class="mut">Quick commands take effect immediately; Name, Note, Timer &amp; Schedule persist via Save Settings</span>
+        </div>
+        <div class="grid">${renderGpCardsHtml(s, p)}</div>
+      </section>
+      ${renderSaveBarHtml(s, p, catDiffs)}
+    `;
+  }
+
   function renderPower() {
     const s = state || {};
     const power = s.power || { enabled: false };
@@ -4025,11 +4594,13 @@
       `;
     })() : '';
 
+    const opDiag = getOperatingModeInfo();
     return `
       <div class="scada-hero">
         <div>
           <div style="font-size:16px;font-weight:700">MYIR Board &amp; HMI Connection Diagnostics${simTag()}</div>
           <div class="kpi-chips">
+            <span class="chip ${opDiag.mode === 'HARDWARE CONNECTED' ? 'ok' : (opDiag.mode === 'SENSOR FAULT' || opDiag.mode === 'SIMULATION' ? 'warn' : 'bad')}">Mode: ${esc(opDiag.mode)}</span>
             <span class="chip ${connected ? 'ok' : 'bad'}">Link: ${connected ? (isCloud && s.board_online === false ? 'CLOUD OK · BOARD OFFLINE' : 'ONLINE') : 'OFFLINE'}</span>
             <span class="chip ${ethUp && stNet.ip ? 'ok' : 'warn'}">eth0: ${esc((stNet.eth0 || 'unavailable').toUpperCase())}</span>
             <span class="chip ${s.clock?.synced ? 'ok' : 'warn'}">Clock: ${s.clock?.synced ? 'SYNCED' : 'NOT SYNCED'}</span>
@@ -4043,9 +4614,10 @@
 
       <div class="grid-2">
         <div class="card">
-          <div class="card-hdr"><h3>Network, Tunnel &amp; API Transport</h3><span class="badge ${connected ? 'ok' : 'bad'}">${connected ? 'ONLINE' : 'OFFLINE'}</span></div>
+          <div class="card-hdr"><h3>Network, USB Link &amp; API Transport</h3><span class="badge ${connected ? 'ok' : 'bad'}">${connected ? 'ONLINE' : 'OFFLINE'}</span></div>
           <div class="interlock-row"><span>Operating Environment</span><span class="mono">${ADAPTER.isDemo() ? 'OFFLINE DEMO (SIMULATED)' : (isCloud ? `CLOUD (${esc(String(meta.role).toUpperCase())})` : 'LOCAL USB / ETHERNET')}</span></div>
           <div class="interlock-row"><span>Board IP Address</span><span class="mono">${esc(stNet.ip || 'UNAVAILABLE')}</span></div>
+          <div class="interlock-row"><span>Direct USB HMI Target</span><span class="mono">${isCloud ? 'Local board interface (not exposed in Cloud)' : esc(ADAPTER.getUiCopy().usbTarget || ADAPTER.getUiCopy().defaultTunnel)}</span></div>
           <div class="interlock-row"><span>Ethernet (<code>eth0</code>)</span><span class="mono">${esc((stNet.eth0 || 'unknown').toUpperCase())}${stNet.gw ? ` · gw ${esc(stNet.gw)}` : ''}</span></div>
           <div class="interlock-row"><span>Transport / API Host</span><span class="mono">${isCloud ? 'Google Apps Script (Cloud API)' : esc(stNet.usb_tunnel || ADAPTER.getUiCopy().defaultTunnel)}</span></div>
           <div class="interlock-row"><span>Last Board Sync (Cloud)</span><span class="mono">${isCloud ? (meta.lastReportTs ? `${fmtTs(meta.lastReportTs)} (${meta.lastReportAgoS ?? '?'}s ago)` : 'No report yet') : 'N/A (Direct Board Polling)'}</span></div>
@@ -4053,15 +4625,39 @@
         </div>
 
         <div class="card">
-          <div class="card-hdr"><h3>Daemon, Clock, Sensor &amp; Storage</h3><span class="badge ${s.healthy !== false ? 'ok' : 'bad'}">${s.healthy !== false ? 'HEALTHY' : 'CHECK'}</span></div>
+          <div class="card-hdr"><h3>Operating Mode, Daemon, Sensor &amp; Storage</h3><span class="${opDiag.badgeCls}">${esc(opDiag.mode)}</span></div>
+          <div class="interlock-row"><span>Operating Mode Status</span><span class="mono">${esc(opDiag.mode)} — ${esc(opDiag.reason)}</span></div>
           <div class="interlock-row"><span>Device / Daemon / Agent</span><span class="mono">${esc(stBoard.device_id || 'MYIR-Y7Z020')} · d=${esc(stBoard.daemon || s.io_backend || '—')} · a=${esc(stBoard.agent || '—')}</span></div>
-          <div class="interlock-row"><span>Simulation / Hardware Mode</span><span class="mono">${isSim() ? 'SIMULATED' : esc(s.io_backend || 'UNKNOWN')}</span></div>
+          <div class="interlock-row"><span>IO Backend</span><span class="mono">${isSim() ? 'SIMULATION (daemon --sim / io.backend=sim)' : esc(s.io_backend || 'UNKNOWN')}</span></div>
           <div class="interlock-row"><span>Clock Synchronization</span><span class="mono ${s.clock?.synced ? 'ok' : 'warn'}">${s.clock?.synced ? `SYNCED (${esc(s.clock.source || 'system')})` : 'NOT SYNCED'} · ${esc(s.ts_ist || fmtTs(s.ts))}</span></div>
           <div class="interlock-row"><span>Sensor Status &amp; Freshness</span><span class="mono ${sensor.valid && (sensor.age_s ?? 0) <= 60 ? 'ok' : 'warn'}">${sensor.valid ? 'VALID' : 'FAULT'} · Age ${sensor.age_s != null ? `${esc(sensor.age_s)}s` : 'UNAVAILABLE'}</span></div>
           <div class="interlock-row"><span>Config Sync State</span><span class="mono">${isCloud ? `Web v${esc(meta.cloudVersion ?? '?')} · Applied v${esc(meta.appliedVersion ?? '?')}${meta.cloudPending ? ` (Pending ${esc(meta.pendingId)})` : ''}` : `Settings v${esc(savedSettings?.version ?? savedSettings?.revision ?? '—')} · Profile v${esc(savedProfile?.version ?? '—')}`}</span></div>
-          <div class="interlock-row"><span>Backups &amp; 45-Day Schedule</span><span class="mono">${isCloud ? 'NOT AVAILABLE IN CLOUD MODE (Board Local)' : `${backups.length} backups · Schedule ${esc(sched.status)} (Day ${esc(sched.current_day || '—')})`}</span></div>
+          <div class="interlock-row"><span>Backups &amp; 45-Day Schedule</span><span class="mono">${isCloud ? `Backups Board-Local · Schedule ${esc(sched.status)} (Day ${esc(sched.current_day || '—')})` : `${backups.length} backups · Schedule ${esc(sched.status)} (Day ${esc(sched.current_day || '—')})`}</span></div>
         </div>
       </div>
+      ${(() => {
+        const fansOnD = (s.fans || []).filter((f) => f.installed && f.commanded).length;
+        const gpOnD = (s.gp?.items || []).filter((g) => g.on).length;
+        const pwrD = getPowerFeedback(s.power || {}, connected);
+        const shtLive = (sensor.sensors || []).find((z) => z && z.id === 'sensor4') || (sensor.sensors || [])[3] || {};
+        const gpQuickBtns = (s.gp?.items || []).map((g, gi) => {
+          const pinN = ['B20', 'E17', 'D18', 'B19', 'A20'][gi] || '';
+          const nxt = g.on ? 'OFF' : 'ON';
+          return `<button type="button" class="${g.on ? 'dng' : 'pri'}" data-gp-cmd="${esc(g.id)}" data-gp-val="${nxt}" ${disabled}>${esc(g.name || g.id)} (${pinN}): ${g.on ? 'ON -> OFF' : 'OFF -> ON'}</button>`;
+        }).join('');
+        return `
+          <div class="card" style="margin-top:10px">
+            <div class="card-hdr">
+              <h3>Hardware PL GPIO, Relay &amp; I2C0 Map (Bank 35)${simTag()}</h3>
+              <button type="button" class="pri" data-jump-tab="relay">Open Full GPIO &amp; Pin Map</button>
+            </div>
+            <div class="interlock-row"><span>AXI GPIO Outputs (<code>0x41220000</code> ch1/ch2)</span><span class="mono">${fansOnD}/16 Fans · Fogger(D20):${s.fogger?.on ? 'ON' : 'OFF'} · Rooftop(C20):${s.rooftop_cooling?.on ? 'ON' : 'OFF'} · GP 1–5:${gpOnD}/5 ON</span></div>
+            <div class="interlock-row"><span>AXI GPIO Inputs (<code>0x41210000</code> <code>din[0..4]</code>)</span><span class="mono">F16..D19 (D7..D12): EB=${pwrD.ebAvail ? 'HIGH' : 'LOW'} · GEN=${pwrD.genAvail ? 'HIGH' : 'LOW'} · E-Stop(K14)=${s.estop?.tripped ? 'OPEN' : 'OK'}</span></div>
+            <div class="interlock-row"><span>PS I2C0 EMIO (<code>0xE0004000</code> · <code>L16/L17</code>)</span><span class="mono ${shtLive.valid ? 'ok' : (shtLive.installed === false ? 'mut' : 'warn')}">/dev/i2c-0 @ 0x44 (SHT30 Middle): ${shtLive.installed === false ? 'NOT INSTALLED' : (shtLive.valid ? `${esc(fmtTemp(shtLive.temp))} · ${shtLive.rh != null ? esc(shtLive.rh) + '%RH' : '—'}` : esc(shtLive.comm_status || 'PENDING'))}</span></div>
+            <div class="row" style="margin-top:8px">${gpQuickBtns}</div>
+          </div>
+        `;
+      })()}
       ${gpioSection}
     `;
   }
@@ -4259,7 +4855,7 @@
       `;
     }).join('');
 
-    const feederBits = [21, 22, 23, 24, 25, 26, 27, 28, 29];
+    const feederBits = [21, 22, 23, 24, 25, 26];
     const feederRows = (feeders.items || []).map((f, idx) => {
       const meta = prof.feeders[idx] || { name: f.name || f.id, enabled: true };
       const inst = f.installed !== false && meta.enabled !== false;
@@ -4276,12 +4872,36 @@
         </tr>
       `;
     }).join('');
+    const gpRows = (s.gp?.items || []).map((g, gi) => {
+      const bitTxt = gi < 3 ? `Bit ${29 + gi}` : `Ch2.${gi - 3}`;
+      const pinTxt = ['B20 (D15)', 'E17 (D17)', 'D18 (D18)', 'B19 (D19)', 'A20 (D20)'][gi] || '';
+      const isManOn = g.mode === 'manual' && !!g.manual_on;
+      const isOff = g.mode === 'off' || (g.mode === 'manual' && !g.manual_on);
+      return `
+        <tr>
+          <td data-label="Bit" class="mono">${bitTxt} · ${pinTxt}</td>
+          <td data-label="Channel"><b>${esc(g.name || g.id)}</b> (<code>${esc(g.id)}</code>)</td>
+          <td data-label="Relay State"><span class="badge ${g.on ? 'sw-on' : 'sw-off'}">${g.on ? 'ENERGIZED' : 'OFF'}</span></td>
+          <td data-label="Owner / Mode" class="mono">${esc(String(g.mode || 'off').toUpperCase())} (${esc(g.reason || 'off')})</td>
+          <td data-label="Command">
+            <div class="row" style="margin-top:0">
+              <button type="button" class="${isManOn ? 'okb' : 'pri'}" data-gp-cmd="${esc(g.id)}" data-gp-val="ON" ${disabled}>ON</button>
+              <button type="button" class="${isOff ? 'dng' : ''}" data-gp-cmd="${esc(g.id)}" data-gp-val="OFF" ${disabled}>OFF</button>
+              <button type="button" class="${g.mode === 'timer' ? 'act' : ''}" data-gp-cmd="${esc(g.id)}" data-gp-val="TIMER" ${disabled}>Timer</button>
+              <button type="button" class="${g.mode === 'schedule' ? 'act' : ''}" data-gp-cmd="${esc(g.id)}" data-gp-val="SCHEDULE" ${disabled}>Sched</button>
+              <button type="button" data-jump-tab="gp">Config</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
     const pwrFbR = getPowerFeedback(power, true);
+    const shtGpio = (s.sensor?.sensors || []).find((z) => z && z.id === 'sensor4') || (s.sensor?.sensors || [])[3] || {};
 
     return `
       <div class="card" style="margin-bottom:10px">
-        <div class="card-hdr"><h3>Logical Relay Output Matrix (Bits 0–31)${simTag()}</h3><span class="mut">Backend: ${esc(s.io_backend || 'sim')}</span></div>
-        <div class="mut">Reflects <code>io_map.json</code> logical relay channels (16 Fans Bits 0–15, Alarms/Pad/Heater/Lights Bits 16–20, 9 Feeders Bits 21–29, Fogger Bit 30, Rooftop Cooling Bit 31).</div>
+        <div class="card-hdr"><h3>Logical Relay Output Matrix (34 Outputs)${simTag()}</h3><span class="mut">Backend: ${esc(s.io_backend || 'sim')}</span></div>
+        <div class="mut">Reflects <code>io_map.json</code> channels (Fans Bits 0–15, Alarms/Pad/Heater/Lights Bits 16–20, 6 Feeders Bits 21–26, Fogger Bit 27, Rooftop Bit 28, GP Out 1–3 Bits 29–31, GP Out 4–5 Ch2 Bits 0–1).</div>
         <div class="row">
           <label class="mut">Manual duration:
             <select id="fanDur">
@@ -4340,22 +4960,47 @@
               </tr>
               ${feederRows}
               <tr>
-                <td data-label="Bit" class="mono">Bit 30</td><td data-label="Channel"><b>Fogger System</b> (<code>fogger</code>)</td>
+                <td data-label="Bit" class="mono">Bit 27 · D20 (D13)</td><td data-label="Channel"><b>Fogger System</b> (<code>fogger</code>)</td>
                 <td data-label="Relay State"><span class="badge ${s.fogger?.on ? 'info' : 'sw-off'}">${s.fogger?.on ? 'ENERGIZED' : 'OFF'}</span></td>
                 <td data-label="Owner / Mode" class="mono">${esc(s.fogger?.mode || 'AUTO')} (${esc(s.fogger?.reason || 'idle')})</td>
-                <td data-label="Command"><span class="badge info">Cooling &amp; Heating Tab</span></td>
+                <td data-label="Command">
+                  <div class="row" style="margin-top:0">
+                    <button type="button" class="${s.fogger?.mode !== 'MANUAL' ? 'act' : ''}" data-fogger-cmd="AUTO" ${disabled}>AUTO</button>
+                    <button type="button" class="${s.fogger?.mode === 'MANUAL' && s.fogger?.on ? 'okb' : 'pri'}" data-fogger-cmd="ON" ${disabled}>ON</button>
+                    <button type="button" class="${s.fogger?.mode === 'MANUAL' && !s.fogger?.on ? 'dng' : ''}" data-fogger-cmd="OFF" ${disabled}>OFF</button>
+                  </div>
+                </td>
               </tr>
               <tr>
-                <td data-label="Bit" class="mono">Bit 31</td><td data-label="Channel"><b>Rooftop Cooling</b> (<code>rooftop_cooling</code>)</td>
+                <td data-label="Bit" class="mono">Bit 28 · C20 (D14)</td><td data-label="Channel"><b>Rooftop Cooling</b> (<code>rooftop_cooling</code>)</td>
                 <td data-label="Relay State"><span class="badge ${s.rooftop_cooling?.on ? 'info' : 'sw-off'}">${s.rooftop_cooling?.on ? 'ENERGIZED' : 'OFF'}</span></td>
                 <td data-label="Owner / Mode" class="mono">${esc(s.rooftop_cooling?.mode || 'AUTO')} (${esc(s.rooftop_cooling?.reason || 'idle')})</td>
-                <td data-label="Command"><span class="badge info">Cooling &amp; Heating Tab</span></td>
+                <td data-label="Command">
+                  <div class="row" style="margin-top:0">
+                    <button type="button" class="${s.rooftop_cooling?.mode !== 'MANUAL' ? 'act' : ''}" data-rooftop-cmd="AUTO" ${disabled}>AUTO</button>
+                    <button type="button" class="${s.rooftop_cooling?.mode === 'MANUAL' && s.rooftop_cooling?.on ? 'okb' : 'pri'}" data-rooftop-cmd="ON" ${disabled}>ON</button>
+                    <button type="button" class="${s.rooftop_cooling?.mode === 'MANUAL' && !s.rooftop_cooling?.on ? 'dng' : ''}" data-rooftop-cmd="OFF" ${disabled}>OFF</button>
+                  </div>
+                </td>
               </tr>
+              ${gpRows}
               <tr>
-                <td data-label="Bit" class="mono">DIN 0–1</td><td data-label="Channel"><b>Power Detect Inputs</b> (<code>eb_sense, gen_sense</code>)</td>
+                <td data-label="Bit" class="mono">DIN 0–1 · F16/F17</td><td data-label="Channel"><b>Power Detect Inputs</b> (<code>eb_sense, gen_sense</code>)</td>
                 <td data-label="Relay State"><span class="badge ${pwrFbR.fault ? 'sw-fault' : (pwrFbR.ebAvail ? 'sw-on' : 'warn')}">${power.enabled ? esc(pwrFbR.source) : 'NOT IN MAP'}</span></td>
                 <td data-label="Owner / Mode" class="mono">${power.enabled ? `EB:${pwrFbR.ebAvail ? 'AVAIL' : 'LOST'} · GEN:${pwrFbR.genAvail ? 'AVAIL' : 'OFF'}` : 'Input Detect Only'}</td>
                 <td data-label="Command"><span class="badge sw-disabled">Input-only detect</span></td>
+              </tr>
+              <tr>
+                <td data-label="Bit" class="mono">DIN 2–4 · E18..D19</td><td data-label="Channel"><b>Safety Inputs</b> (<code>sump_float, estop_sense, heater_ok</code>)</td>
+                <td data-label="Relay State"><span class="badge ${s.estop?.tripped ? 'sw-fault' : 'sw-on'}">${s.estop?.tripped ? 'ESTOP OPEN' : 'OK'}</span></td>
+                <td data-label="Owner / Mode" class="mono">K14 E-Stop:${s.estop?.ok !== false ? 'OK' : 'OPEN'} · J14 Override:${s.override ? 'ON' : 'OFF'}</td>
+                <td data-label="Command"><span class="badge sw-disabled">Hardwired interlock</span></td>
+              </tr>
+              <tr>
+                <td data-label="Bit" class="mono">I2C0 · L16/L17</td><td data-label="Channel"><b>SHT30 Middle Sensor</b> (<code>/dev/i2c-0 @ 0x44</code>)</td>
+                <td data-label="Relay State"><span class="badge ${shtGpio.valid ? 'sw-on' : (shtGpio.installed === false ? 'sw-disabled' : 'sw-off')}">${shtGpio.installed === false ? 'N/I' : (shtGpio.valid ? `${esc(fmtTemp(shtGpio.temp))} · ${shtGpio.rh != null ? esc(shtGpio.rh) + '%RH' : '—'}` : esc(shtGpio.comm_status || 'WAIT'))}</span></td>
+                <td data-label="Owner / Mode" class="mono">D24 SCL / D25 SDA · Bank 35</td>
+                <td data-label="Command"><button type="button" data-jump-tab="climate">Open Sensors</button></td>
               </tr>
             </tbody>
           </table>
@@ -4544,8 +5189,8 @@
     const cats = [
       ['all', 'All'], ['A', 'A. Farm'], ['B', 'B. Temp'], ['C', 'C. Humidity'],
       ['D', 'D. Fans (16)'], ['E', 'E. Cooling Pad'], ['F', 'F. Heater'],
-      ['G', 'G. Lighting'], ['H', 'H. Feeders (5)'], ['I', 'I. Alarms'],
-      ['J', 'J. Sensors'], ['K', 'K. System & Backup']
+      ['G', 'G. Lighting'], ['H', 'H. Feeders (6)'], ['I', 'I. Alarms'],
+      ['J', 'J. Sensors (4)'], ['K', 'K. System & Backup'], ['GP', 'L. General Purpose (5)']
     ];
     const ageCalculated = computeAgeDays(s.flock_start_date);
     const catBar = `<div class="cat-bar">${cats.map(([id, lbl]) => {
@@ -4901,7 +5546,7 @@
 
       html += `
         <section class="card sec-card">
-          <div class="sec-head"><h2>H. Feeders Configuration (9 Manual Feeders)</h2><span class="mut">Installed / Not Installed &amp; Manual ON/OFF only</span></div>
+          <div class="sec-head"><h2>H. Feeders Configuration (6 Manual Feeders)</h2><span class="mut">Installed / Not Installed &amp; Manual ON/OFF only</span></div>
           <div class="note-box" style="margin-top:0; margin-bottom:10px">
             <b>Feeder Installation &amp; Control:</b> Feeders operate in <b>Manual ON/OFF mode only</b> (no timers or schedules). Lines marked <b>Not Installed</b> are hidden from normal dashboard controls and reject <code>ON</code> commands.
           </div>
@@ -4931,11 +5576,12 @@
     if (showCat('J')) {
       s.sensors = normSensorsCfg(s);
       const sLbls = (s.sensors || []).map((sc, idx) => {
-        const lbl = p.sensor_labels?.[idx] ?? sc.name;
+        const topName = ['RS485 1', 'RS485 2', 'RS485 3', 'IIC1'][idx] || sc.name;
+        const lbl = p.sensor_labels?.[idx] ?? topName;
         return `
           <div class="card">
             <div class="row" style="margin-top:0;justify-content:space-between">
-              <b>${esc(sc.name)} (<code>${esc(sc.id)}</code>)</b>
+              <b>${esc(topName)} (<code>${esc(sc.id)}</code>)</b>
               <div style="display:flex;gap:8px">
                 <label class="chk" style="min-height:32px;padding:3px 8px"><input type="checkbox" data-scfg-inst="${idx}" ${sc.installed ? 'checked' : ''}><span>${sc.installed ? 'Installed' : 'Not Installed'}</span></label>
                 <label class="chk" style="min-height:32px;padding:3px 8px"><input type="checkbox" data-scfg-inc="${idx}" ${sc.include_in_avg && sc.installed ? 'checked' : ''} ${!sc.installed ? 'disabled' : ''}><span>Include Avg</span></label>
@@ -4947,18 +5593,25 @@
                 <input type="text" data-slabel="${idx}" maxlength="31" value="${esc(lbl)}">
                 ${fErrHtml(`p.sensor_labels.${idx}`)}
               </div>
+              ${idx === 3 ? `
+              <div class="fld">
+                <div class="fld-label-row"><label>I2C Bus / Address</label></div>
+                <input type="text" readonly value="/dev/i2c-0 · 0x44 (68)">
+              </div>
+              ` : `
               <div class="${fCls(`s.sensors.${idx}.slave_addr`)}" data-fpath="s.sensors.${idx}.slave_addr">
                 <div class="fld-label-row"><label>Modbus Slave Addr (1..247)</label>${aboutBtn('s.sensors', 'Unique RS485 Slave ID', '1..247')}</div>
                 <input type="number" data-scfg-addr="${idx}" min="1" max="247" step="1" value="${esc(sc.slave_addr)}">
                 ${fErrHtml(`s.sensors.${idx}.slave_addr`)}
               </div>
+              `}
             </div>
           </div>
         `;
       }).join('');
       html += `
         <section class="card sec-card">
-          <div class="sec-head"><h2>J. Sensors &amp; Safety Bounds (3 RS485 Zones)</h2><span class="mut">Installed, Averaging Inclusion &amp; Unique Slave Addresses</span></div>
+          <div class="sec-head"><h2>J. Sensors &amp; Safety Bounds (3 RS485 + I2C SHT30)</h2><span class="mut">Installed, Averaging Inclusion &amp; Bus Addresses</span></div>
           <div class="form-grid">
             ${fieldTemp('s.safe_min_c', 'Safe Minimum Temp Limit', s.safe_min_c, -20, 50, 'Below this marks sensor fault / cold floor')}
             ${fieldTemp('s.safe_max_c', 'Safe Maximum Temp Limit', s.safe_max_c, 0, 80, 'Must exceed Safe Minimum Temp Limit')}
@@ -5033,6 +5686,15 @@
               <div style="margin-top:8px">${bRows}</div>
             </div>
           </div>
+        </section>
+      `;
+    }
+
+    if (showCat('GP')) {
+      html += `
+        <section class="card sec-card">
+          <div class="sec-head"><h2>L. General Purpose Outputs (GP OUT 1–5)</h2><span class="mut">Name, Note, Manual ON/OFF, Timer &amp; Schedule</span></div>
+          <div class="grid">${renderGpCardsHtml(s, p)}</div>
         </section>
       `;
     }
@@ -5141,6 +5803,9 @@
     }
     if (Number(s.manual_default_s) > Number(s.manual_max_s)) addErr('s.manual_default_s', 'Category K: Default manual override cannot exceed Max duration.');
     if (Number(p.hmi_refresh_ms) < 1000 || Number(p.hmi_refresh_ms) > 30000) addErr('p.hmi_refresh_ms', 'Category K: HMI refresh interval must be 1000..30000 ms.');
+    normGpCfg(s).forEach((g, idx) => {
+      if (!g.name || !String(g.name).trim()) addErr(`s.gp.${idx}.name`, `GP Out ${idx + 1}: Name cannot be empty.`);
+    });
 
     valFieldErrors = fErrs;
     return errs;
@@ -5194,6 +5859,7 @@
         sPayload.fans = normFans(sPayload, draftFanPool);
         sPayload.sensors = normSensorsCfg(sPayload);
         sPayload.feeders = normFeedersCfg(sPayload, draftProfile);
+        sPayload.gp = normGpCfg(sPayload);
         delete sPayload.feed_schedule;
         delete sPayload.engine_stop_mode;
         const sr = await apiFetch('/api/settings', {
@@ -5607,12 +6273,70 @@
     if (presetBroodBtn) presetBroodBtn.onclick = () => {
       draftSettings.sensors = normSensorsCfg(draftSettings).map((sc, i) => ({
         ...sc,
-        installed: i === 1 ? true : sc.installed,
-        include_in_avg: i === 1
+        installed: i === 3 ? true : sc.installed,
+        include_in_avg: i === 3
       }));
       updateDirtyFlag();
       render();
     };
+
+    $$('[data-gp-fld]').forEach((el) => {
+      const [idxStr, fld] = String(el.dataset.gpFld).split(':');
+      const idx = Number(idxStr);
+      const evName = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+      el.addEventListener(evName, () => {
+        draftSettings.gp = normGpCfg(draftSettings);
+        const val = el.type === 'checkbox' ? !!el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+        draftSettings.gp[idx][fld] = val;
+        updateDirtyFlag();
+        if (fld === 'mode' || fld === 'manual_on' || fld === 'timer_repeat') render();
+        else { refreshFieldHighlightsInPlace(); updateDirtyBarText(); }
+      });
+    });
+    $$('[data-gp-addw]').forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.gpAddw);
+        draftSettings.gp = normGpCfg(draftSettings);
+        const sched = draftSettings.gp[idx].schedule || [];
+        if (sched.length < 4) sched.push({ on_min: 360, off_min: 420 });
+        draftSettings.gp[idx].schedule = sched;
+        updateDirtyFlag();
+        render();
+      };
+    });
+    $$('[data-gp-delw]').forEach((b) => {
+      b.onclick = () => {
+        const [idxStr, wiStr] = String(b.dataset.gpDelw).split(':');
+        draftSettings.gp = normGpCfg(draftSettings);
+        draftSettings.gp[Number(idxStr)].schedule.splice(Number(wiStr), 1);
+        updateDirtyFlag();
+        render();
+      };
+    });
+    $$('[data-gp-won]').forEach((el) => {
+      el.onchange = () => {
+        const [idxStr, wiStr] = String(el.dataset.gpWon).split(':');
+        const m = hhmmToMin(el.value);
+        if (!Number.isNaN(m)) {
+          draftSettings.gp = normGpCfg(draftSettings);
+          draftSettings.gp[Number(idxStr)].schedule[Number(wiStr)].on_min = m;
+          updateDirtyFlag();
+          updateDirtyBarText();
+        }
+      };
+    });
+    $$('[data-gp-woff]').forEach((el) => {
+      el.onchange = () => {
+        const [idxStr, wiStr] = String(el.dataset.gpWoff).split(':');
+        const m = hhmmToMin(el.value);
+        if (!Number.isNaN(m)) {
+          draftSettings.gp = normGpCfg(draftSettings);
+          draftSettings.gp[Number(idxStr)].schedule[Number(wiStr)].off_min = m;
+          updateDirtyFlag();
+          updateDirtyBarText();
+        }
+      };
+    });
 
     $$('[data-slabel]').forEach((el) => {
       el.oninput = () => { draftProfile.sensor_labels[Number(el.dataset.slabel)] = el.value; updateDirtyFlag(); refreshFieldHighlightsInPlace(); updateDirtyBarText(); };
@@ -6060,6 +6784,8 @@
         `).join('')
       : '<div class="mut">No active manual overrides — live controller matches Layer 2 active daily settings.</div>';
 
+    const schedReadOnly = !ADAPTER.canAdmin();
+    const roDis = schedReadOnly ? 'disabled' : '';
     return `
       <div class="scada-hero">
         <div>
@@ -6069,18 +6795,20 @@
             <span class="chip info">Mode: ${sc.mode === 'auto' ? 'AUTOMATIC (Placement Date)' : 'MANUAL'}</span>
             <span class="chip">${esc(curDayLbl)}</span>
             <span class="chip ${ovr.active ? 'warn' : 'ok'}">${ovr.active ? `${esc(ovr.count)} Manual Override(s)` : 'Scheduled Control'}</span>
+            ${ADAPTER.caps.isCloud ? `<span class="chip ${schedReadOnly ? 'warn' : 'ok'}">${schedReadOnly ? 'READ ONLY (Admin Key Required)' : 'CLOUD ADMIN UNLOCKED'}</span>` : ''}
           </div>
         </div>
         <div class="row" style="margin-top:0">
-          <button type="button" id="schedPreset45Btn" class="pri">Load Standard 45-Day Plan</button>
-          <button type="button" id="schedRefreshBtn">Sync Board</button>
-          ${sc.status === 'RUNNING' ? '<button type="button" id="schedPauseBtn">Pause Schedule</button>' : ''}
-          ${sc.status === 'PAUSED' ? '<button type="button" class="okb" id="schedResumeBtn">Resume Schedule</button>' : ''}
-          ${sc.current_day >= 1 ? '<button type="button" class="pri" id="schedRestoreBtn">Restore Scheduled Settings</button>' : ''}
-          ${(sc.status === 'RUNNING' || sc.status === 'PAUSED' || sc.auto_armed) ? '<button type="button" class="dng" id="schedCancelBtn">Cancel Schedule</button>' : ''}
+          <button type="button" id="schedPreset45Btn" class="pri" ${roDis}>Load Standard 45-Day Plan</button>
+          <button type="button" id="schedRefreshBtn">${ADAPTER.caps.isCloud ? 'Sync Cloud' : 'Sync Board'}</button>
+          ${sc.status === 'RUNNING' ? `<button type="button" id="schedPauseBtn" ${roDis}>Pause Schedule</button>` : ''}
+          ${sc.status === 'PAUSED' ? `<button type="button" class="okb" id="schedResumeBtn" ${roDis}>Resume Schedule</button>` : ''}
+          ${sc.current_day >= 1 ? `<button type="button" class="pri" id="schedRestoreBtn" ${roDis}>Restore Scheduled Settings</button>` : ''}
+          ${(sc.status === 'RUNNING' || sc.status === 'PAUSED' || sc.auto_armed) ? `<button type="button" class="dng" id="schedCancelBtn" ${roDis}>Cancel Schedule</button>` : ''}
         </div>
       </div>
 
+      ${ADAPTER.caps.isCloud ? `<div class="${schedReadOnly ? 'warn-box' : 'ok-box'}" style="margin-top:8px">${schedReadOnly ? '<b>Read-Only 45-Day View:</b> Sign in with the <b>Admin Access Key</b> in Cloud Mode to edit Day 1–45 settings, save templates, start/arm Placement Date, pause/resume, or jump days.' : '<b>Cloud Admin Mode:</b> Full 45-Day Growth Schedule editing &amp; lifecycle control unlocked. Active day targets sync to the MYIR controller.'}</div>` : ''}
       ${schedValErrors.length ? `<div class="err-box"><b>Fix validation errors:</b><ul style="margin:6px 0 0 18px;padding:0">${schedValErrors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
 
       <section class="card sec-card">
@@ -6354,7 +7082,7 @@
           </div>
           <div class="row" style="margin-top:0">
             <button type="button" id="schedDiscardBtn" ${!schedDirty || schedSaving ? 'disabled' : ''}>Discard Draft</button>
-            <button type="button" class="pri" id="schedSaveAllBtn" ${!connected || schedSaving ? 'disabled' : ''}>${schedSaving ? 'Saving…' : 'Save Farm Schedule'}</button>
+            <button type="button" class="pri" id="schedSaveAllBtn" ${!connected || schedSaving || schedReadOnly ? 'disabled' : ''}>${schedSaving ? 'Saving…' : 'Save Farm Schedule'}</button>
           </div>
         </div>
       </section>
@@ -6416,13 +7144,13 @@
             `}
             <div class="fld">
               <label>Start / Arm Schedule</label>
-              <button type="button" class="okb" id="schedStartBtn">${ds.mode === 'auto' ? 'Start / Arm Placement Schedule' : 'Start Manual Schedule'}</button>
+              <button type="button" class="okb" id="schedStartBtn" ${roDis}>${ds.mode === 'auto' ? 'Start / Arm Placement Schedule' : 'Start Manual Schedule'}</button>
             </div>
             <div class="fld">
               <label>Manual Day Correction (with confirmation)</label>
               <div class="row" style="margin-top:0; flex-wrap:nowrap">
                 <select id="schedJumpDaySel">${Array.from({ length: 45 }, (_, i) => `<option value="${i + 1}" ${(sc.current_day || schedSelectedDay) === i + 1 ? 'selected' : ''}>Day ${i + 1}</option>`).join('')}</select>
-                <button type="button" id="schedSetDayBtn">Apply Day</button>
+                <button type="button" id="schedSetDayBtn" ${roDis}>Apply Day</button>
               </div>
             </div>
           </div>
@@ -6847,12 +7575,15 @@
 
     const saveAllBtn = $('#schedSaveAllBtn');
     if (saveAllBtn) saveAllBtn.onclick = async () => {
+      if (!ADAPTER.canAdmin()) { showCmd('Administrator key required to save the 45-Day Schedule.', 'warn'); return; }
       schedValErrors = validateScheduleDraft();
       if (schedValErrors.length) { render(); return; }
       if (savedSched.configured) {
         const ok = await showConfirmModal(
           'Overwrite Saved 45-Day Schedule',
-          'An existing 45-Day Farm Schedule is already saved on the MYIR board. Save and overwrite it with your current 45-day plan?',
+          ADAPTER.caps.isCloud
+            ? 'An existing 45-Day Farm Schedule is saved in Cloud Admin. Save and overwrite it with your current 45-day plan?'
+            : 'An existing 45-Day Farm Schedule is already saved on the MYIR board. Save and overwrite it with your current 45-day plan?',
           'Overwrite & Save', false
         );
         if (!ok) return;
@@ -6876,7 +7607,7 @@
         if (r.ok && r.data) {
           await loadScheduleFromBoard(true);
           schedValErrors = [];
-          showCmd('45-Day Farm Schedule saved cleanly to MYIR board!', 'ok');
+          showCmd(ADAPTER.caps.isCloud ? '45-Day Farm Schedule saved in Cloud Admin!' : '45-Day Farm Schedule saved cleanly to MYIR board!', 'ok');
         } else {
           showCmd(`Schedule save failed: ${r.data?.msg || r.status}`, 'err');
         }
@@ -6888,6 +7619,7 @@
 
     const startBtn = $('#schedStartBtn');
     if (startBtn) startBtn.onclick = async () => {
+      if (!ADAPTER.canAdmin()) { showCmd('Administrator key required to start the 45-Day Schedule.', 'warn'); return; }
       if (ds.mode === 'auto' && !ds.placement_datetime) {
         showCmd('Enter Chick Placement Date & Time (IST) before starting automatic mode.', 'err');
         return;
@@ -7021,9 +7753,9 @@
       ['6. Brooding & Shed Heating Protection', 'cooling_heating',
         'Keeps baby chicks warm during brooding and cool nights. Notice "Heater Protected" or "Too Many Exhaust Fans" is NORMAL safety behavior (prevents wasting gas/power when fans would suck heat straight outside) — it is NOT an alarm.',
         'Example: If you want heating with 2 fresh-air fans running, increase Max Fans While Heating to 2.'],
-      ['7. Feeders (Main Feeder + Lines 1–8) & Lighting', 'feeders',
-        'Main Feeder and Feeder Lines 1–8 appear in dashboard controls only when marked Installed. Only Manual ON/OFF controls are present (no feeder timers). Lighting Windows set daily morning/evening ON/OFF hours in AUTO mode.',
-        'Example: Mark unused Feeder Lines 5–8 as Not Installed in Settings -> Feeders so operators only see active shed lines.'],
+      ['7. Feeders (Main Feeder + Lines 1–5), GP OUT 1–5 & Lighting', 'feeders',
+        'Main Feeder and Feeder Lines 1–5 appear in dashboard controls only when marked Installed (Manual ON/OFF only). GP OUT 1–5 supports Off, Manual, Timer, and Daily Schedule with E-stop safe OFF, and GPIO & Pin Map shows live Bank 35 pins + I2C0 SHT30.',
+        'Example: Mark unused Feeder Lines as Not Installed in Settings -> Feeders, or check Board Diagnostics / GPIO & Pin Map for D-edge pin states.'],
       ['8. Using the 45-Day Poultry Growth Schedule', 'schedule',
         'Plans day-by-day temperature, fans, fogger, rooftop cooling, cooling pad, heating, lighting, and water across Days 1–45. Set Chick Placement Date once and the board advances days automatically every 24h.',
         'Example: Tap Load Standard 45-Day Plan or edit Day 1 settings, click Next Day (Auto-Copy) to copy forward, and Save 45-Day Plan.'],
@@ -7148,6 +7880,7 @@
     else if (activeTab === 'cooling_heating') app.innerHTML = renderCoolingHeating();
     else if (activeTab === 'water') app.innerHTML = renderWater();
     else if (activeTab === 'lighting') app.innerHTML = renderLighting();
+    else if (activeTab === 'gp') app.innerHTML = renderGp();
     else if (activeTab === 'power') app.innerHTML = renderPower();
     else if (activeTab === 'schedule') app.innerHTML = renderSchedule();
     else if (activeTab === 'alarms') app.innerHTML = renderAlarms();
@@ -7209,6 +7942,16 @@
         );
       };
     });
+    $$('[data-heater-cmd]').forEach((b) => {
+      b.onclick = () => {
+        const v = b.dataset.heaterCmd;
+        sendCommand(
+          { cmd: 'set_heater_mode', value: v },
+          `Heater -> ${v}`,
+          v === 'AUTO' ? '' : `${isSim() ? '[SIMULATION] ' : ''}Switch Heater (bit 19) to MANUAL ${v}? Thermal cut-out, critical heat, and E-Stop interlocks remain active.`
+        );
+      };
+    });
 
     $$('[data-fflt]').forEach((b) => {
       b.onclick = () => { fanFilter = b.dataset.fflt; render(); };
@@ -7266,6 +8009,25 @@
         const val = b.dataset.next;
         sendCommand({ cmd: 'set_feeder', channel: ch, value: val }, `${label} ${val}`,
           `${isSim() ? '[SIMULATION] ' : ''}Switch ${label} (${ch}) ${val}? Confirm equipment is safe.`);
+      };
+    });
+
+    $$('[data-gp-cmd]').forEach((b) => {
+      b.onclick = () => {
+        const ch = b.dataset.gpCmd;
+        const val = b.dataset.gpVal;
+        const modeMap = { ON: 'manual', MANUAL_ON: 'manual', OFF: 'off', MANUAL_OFF: 'manual', TIMER: 'timer', SCHEDULE: 'schedule' };
+        if (draftSettings) {
+          draftSettings.gp = normGpCfg(draftSettings);
+          const item = draftSettings.gp.find((x) => x.id === ch);
+          if (item && modeMap[val]) {
+            item.mode = modeMap[val];
+            if (val === 'ON' || val === 'MANUAL_ON') item.manual_on = true;
+            if (val === 'OFF' || val === 'MANUAL_OFF') item.manual_on = false;
+          }
+        }
+        sendCommand({ cmd: 'set_gp', channel: ch, value: val }, `${ch} -> ${val}`,
+          val === 'OFF' ? '' : `${isSim() ? '[SIMULATION] ' : ''}Switch ${ch} to ${val}?`);
       };
     });
 
@@ -7438,6 +8200,7 @@
       if (!st.ok || !st.data) throw new Error(`state HTTP ${st.status}`);
       state = st.data;
       pushTrendSample(state);
+      consecutivePollFailures = 0;
       connected = true;
       lastErrKind = null;
       lastPollOkMs = Date.now();
@@ -7487,10 +8250,17 @@
         render();
       }
     } catch (_) {
-      connected = false;
-      lastErrKind = 'offline';
-      retryDelayMs = Math.min(15000, Math.round(retryDelayMs * 1.5));
-      if (!FORM_TABS.includes(activeTab) && activeTab !== 'schedule') render(); else updateBanners();
+      consecutivePollFailures++;
+      const transientGrace = ADAPTER.caps.isCloud && !ADAPTER.isDemo() && connected && consecutivePollFailures < 2;
+      if (transientGrace) {
+        retryDelayMs = 4000;
+        updateBanners();
+      } else {
+        connected = false;
+        lastErrKind = 'offline';
+        retryDelayMs = Math.min(15000, Math.round(retryDelayMs * 1.5));
+        if (!FORM_TABS.includes(activeTab) && activeTab !== 'schedule') render(); else updateBanners();
+      }
     } finally {
       schedulePoll();
     }
